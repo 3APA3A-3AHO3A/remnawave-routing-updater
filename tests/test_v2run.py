@@ -174,7 +174,7 @@ def test_minimal_template_yields_a_minimal_profile():
 def test_profile_id_is_stable_and_shaped_like_the_apps_own():
     first = templating.v2run_profile_id("FixErrorVPN")
     assert first == templating.v2run_profile_id("FixErrorVPN")  # same on every cycle
-    assert first != templating.v2run_profile_id("OVRO CONNECT LTD")
+    assert first != templating.v2run_profile_id("Example Networks LTD")
     assert len(first) == 13
     assert set(first) <= set("0123456789abcdefghijklmnopqrstuvwxyz")
 
