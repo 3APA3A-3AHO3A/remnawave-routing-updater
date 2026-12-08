@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.en.svg" alt="routing-updater — fresh geoip/geosite routing for Happ and INCY in Remnawave" width="100%">
+  <img src="docs/banner.en.svg" alt="routing-updater — fresh geoip/geosite routing for Happ, INCY, FixErrorVPN and v2run in Remnawave" width="100%">
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@
 
 A standalone Python + Docker microservice that automatically keeps routing databases (`geoip`, `geosite`) up to date for **Happ**, **INCY**, **FixErrorVPN** (Windows) and **v2run** (iOS) clients in the [Remnawave](https://github.com/remnawave) control panel.
 
-The script talks to the **official Remnawave API** to update subscription settings, which makes it as safe as possible — no direct database access whatsoever. Logs are rotated automatically by Docker's built-in mechanism.
+The script changes subscription settings only through the **official Remnawave API** with a token, without touching the panel database.
 
 > [!TIP]
 > **Quick start.** No cloning or building: download three files (`docker-compose.yml`, `.env`, `my-template.json`), put your API token into `.env` and run `docker compose up -d`. Step by step — [Installation and launch](#installation-and-launch).
@@ -69,11 +69,9 @@ flowchart LR
     C -. "autorouting" .-> W
 ```
 
-By default the script doesn't download or store the databases itself — and that's the elegant part.
+The links to `geoip.dat` and `geosite.dat` (e.g. the Loyalsoldier repository) are baked right into your template and are **refreshed daily on GitHub's side**. Clients download those databases themselves via the link — but only when they "notice" that the routing configuration has changed.
 
-The links to `geoip.dat` and `geosite.dat` (e.g. the Loyalsoldier repository) are baked right into your template and are **refreshed daily on GitHub's side**. The Happ/INCY clients download those databases themselves via the link — but only when they "notice" that the routing configuration has changed.
-
-The script's job is to swap the `LastUpdated` timestamp in the configuration once per interval. That changes the resulting Base64 string, the client considers the routing updated and re-fetches the fresh databases from the links. So in this default mode the service downloads and stores nothing — it merely "nudges" clients to pull the latest databases, keeping load and risk to a minimum.
+The script's job is to swap the `LastUpdated` timestamp in the configuration once per interval. That changes the resulting Base64 string, the client considers the routing updated and re-fetches the fresh databases from the links. In this mode the service itself downloads and stores nothing.
 
 This default assumes clients can reach the database links. Where GitHub is blocked they can't — for that case the service can **optionally** mirror the databases itself (and even trim them); see [Geo databases](#geo-databases-mirror-and-trimming).
 
@@ -501,7 +499,7 @@ Match `entryPoints`/`certResolver` to your `traefik.yml`. *Recreate:* `docker co
 - **`AUTOROUTING_URL check: ... serves a different/older file`** — the proxy points at a different directory than the one the container writes to. Check the volume mapping on both sides.
 - **The log says success, but Happ/INCY/v2run users get no routing profile** — open *Subscription Settings → Response Rules* and check the rule order. Rules are matched top-down and the first hit wins, so a rule sitting below the conditionless `Fallback Base64` rule never fires. Move it above.
 - **`AUTOROUTING_URL not set … autorouting header is skipped`** — not an error: INCY and FixErrorVPN run on the `routing` header only. Set a real link in `.env` to enable the `autorouting` feature.
-- **`API error: 'response' object not found`** — wrong `PANEL_URL`, or a token without `Subscription Template: Read/Write`.
+- **`API error: 'response' object not found`** — wrong `PANEL_URL`, or a token without `Read/Write` on *Subscription Settings*.
 
 **Config changes don't take effect** — after editing `.env` or `my-template.json`, recreate the container: `docker compose up -d --force-recreate`. If you're on an outdated image, pull first: `docker compose pull && docker compose up -d`. (Building from source? Rebuild with `docker compose up -d --build`.)
 
