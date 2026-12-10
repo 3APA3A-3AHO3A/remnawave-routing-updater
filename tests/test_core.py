@@ -262,7 +262,9 @@ def test_refresh_geo_trim_passes_config_dirs(monkeypatch):
 
     seen = {}
     monkeypatch.setattr(
-        core.mirror, "mirror_geo_files", lambda geo_dir=None: seen.setdefault("mirror_dir", geo_dir)
+        core.mirror,
+        "mirror_geo_files",
+        lambda geo_dir=None, required=None: seen.update(mirror_dir=geo_dir, required=required),
     )
     monkeypatch.setattr(
         core.geobuild,
@@ -281,6 +283,8 @@ def test_refresh_geo_trim_passes_config_dirs(monkeypatch):
     assert seen["site"] == {"PRIVATE"}
     assert seen["ip"] == {"PRIVATE"}
     assert seen["cksum_dir"] == core.GEO_DIR  # checksum sidecars for the served files
+    # The template's categories are passed down, so the mirror can refuse a file that lost one.
+    assert seen["required"] == {"geosite.dat": {"PRIVATE"}, "geoip.dat": {"PRIVATE"}}
 
 
 def stub_io(monkeypatch):

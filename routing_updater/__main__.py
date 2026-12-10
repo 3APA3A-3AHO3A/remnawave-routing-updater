@@ -104,7 +104,12 @@ def main():
     client = RemnawaveClient()
     first_cycle = True
     while not shutdown_event.is_set():
-        update_routing(client)
+        try:
+            update_routing(client)
+        except Exception:
+            # One bad cycle (an unexpected file or API shape) must not stop the service:
+            # log it and try again next interval. The heartbeat still marks the loop alive.
+            logger.exception("Update cycle failed — will retry next interval.")
         write_heartbeat()  # mark the loop alive for the Docker healthcheck
 
         if first_cycle:

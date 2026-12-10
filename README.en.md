@@ -51,7 +51,7 @@ The script changes subscription settings only through the **official Remnawave A
 
 **Geo databases (`geoip` / `geosite`)**
 - Default: stores and downloads nothing — just "nudges" clients to re-fetch fresh databases from the links in your template.
-- **Self-hosted mirror** (`GEO_MIRROR_ENABLED`) — serve the databases from your own domain for regions where GitHub is blocked, with conditional `304` fetches and atomic writes.
+- **Self-hosted mirror** (`GEO_MIRROR_ENABLED`) — serve the databases from your own domain for regions where GitHub is blocked, with conditional `304` fetches, atomic writes and a check of every download (structure, the source's `.sha256sum`, no template category lost) — a broken file never reaches clients.
 - **Server-side trimming** (`GEO_TRIM_ENABLED`) — re-emit only the categories your template uses, shrinking the served files from ~10–17 MB to KB (the server-side equivalent of `UseChunkFiles`).
 - **Change-aware re-stamping** (`STAMP_MODE=on_geo_change`) — bump `LastUpdated` and patch the panel only when the database actually changed.
 

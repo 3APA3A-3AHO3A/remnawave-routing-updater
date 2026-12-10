@@ -6,15 +6,23 @@ Clients where GitHub is blocked can then fetch the databases from your own domai
 * conditional (``If-None-Match`` / 304) so unchanged files are not re-fetched;
 * atomic (write to ``.tmp`` then ``os.replace``) so the reverse proxy never serves a
   half-written file;
+* verified (the file must parse as a geo database, must match the upstream's
+  ``<url>.sha256sum`` when one is published, and must not drop a category the template
+  uses that the current copy has) — otherwise it is rejected and clients keep the last copy;
 * fault-tolerant (a failed file is logged, not raised — clients keep the last copy).
 """
 
+import hashlib
 import os
+import re
 
 import requests
 
 from .config import GEO_DIR, GEOIP_SOURCE_URL, GEOSITE_SOURCE_URL, REQUEST_TIMEOUT
+from .geobuild import categories_of
 from .logger import logger
+
+_HEX64 = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
 def default_sources():
@@ -25,7 +33,52 @@ def default_sources():
     }
 
 
-def _fetch_one(name, url, geo_dir, timeout):
+def _upstream_sha256(url, timeout):
+    """Return the hex digest from ``<url>.sha256sum``, or None if the source has none.
+
+    Loyalsoldier (the default source) publishes ``geoip.dat.sha256sum`` /
+    ``geosite.dat.sha256sum`` next to each file. A 404 means the source does not publish
+    one (a custom mirror) — the file is then checked structurally only. Any other failure
+    raises, so the download is retried next cycle instead of being served unverified.
+    """
+    resp = requests.get(url + ".sha256sum", timeout=timeout)
+    if resp.status_code == 404:
+        return None
+    resp.raise_for_status()
+    token = resp.text.strip().split()[0] if resp.text.strip() else ""
+    if not _HEX64.match(token):
+        raise ValueError(f"{url}.sha256sum is not a sha256sum line")
+    return token.lower()
+
+
+def _verify(name, url, content, dest, required, timeout):
+    """Raise ValueError if ``content`` must not replace ``dest``."""
+    try:
+        categories = categories_of(content)
+    except ValueError as e:
+        raise ValueError(f"not a valid geo database ({e})") from None
+
+    expected = _upstream_sha256(url, timeout)
+    if expected is None:
+        logger.warning(f"{name}: source publishes no .sha256sum — checked structure only.")
+    elif hashlib.sha256(content).hexdigest() != expected:
+        raise ValueError("sha256 does not match the source's .sha256sum")
+
+    if required and os.path.exists(dest):
+        try:
+            with open(dest, "rb") as f:
+                had = categories_of(f.read())
+        except ValueError:
+            had = set()
+        lost = (required & had) - categories
+        if lost:
+            raise ValueError(
+                f"categories used by the template are gone from the new file: "
+                f"{', '.join(sorted(lost))}"
+            )
+
+
+def _fetch_one(name, url, geo_dir, timeout, required=None):
     """Download one file if it changed upstream. Returns True if it was updated."""
     dest = os.path.join(geo_dir, name)
     etag_path = dest + ".etag"
@@ -43,6 +96,10 @@ def _fetch_one(name, url, geo_dir, timeout):
         return False
     resp.raise_for_status()
 
+    # Validate before anything is written: a rejected file must not be served, and its
+    # ETag must not be stored either (or the next cycle would get 304 and keep it).
+    _verify(name, url, resp.content, dest, required, timeout)
+
     tmp = dest + ".tmp"
     with open(tmp, "wb") as f:
         f.write(resp.content)
@@ -57,8 +114,12 @@ def _fetch_one(name, url, geo_dir, timeout):
     return True
 
 
-def mirror_geo_files(geo_dir=None, sources=None, timeout=None):
-    """Refresh every mirrored database. Returns True if at least one file changed."""
+def mirror_geo_files(geo_dir=None, sources=None, timeout=None, required=None):
+    """Refresh every mirrored database. Returns True if at least one file changed.
+
+    ``required`` maps a file name to the set of categories (UPPER) the template uses; a
+    new copy that drops one of them while the current copy has it is rejected.
+    """
     geo_dir = geo_dir or GEO_DIR
     sources = sources if sources is not None else default_sources()
     timeout = timeout or REQUEST_TIMEOUT
@@ -67,9 +128,9 @@ def mirror_geo_files(geo_dir=None, sources=None, timeout=None):
     changed = False
     for name, url in sources.items():
         try:
-            if _fetch_one(name, url, geo_dir, timeout):
+            if _fetch_one(name, url, geo_dir, timeout, (required or {}).get(name)):
                 changed = True
         except Exception as e:
             # Do not break the cycle: clients keep using the previous copy of the file.
-            logger.error(f"Failed to mirror {name}: {e}")
+            logger.error(f"Failed to mirror {name}: {e} — clients keep the previous copy.")
     return changed
