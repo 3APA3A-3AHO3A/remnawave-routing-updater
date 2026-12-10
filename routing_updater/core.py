@@ -362,11 +362,12 @@ def refresh_geo(template):
     if not GEO_MIRROR_ENABLED:
         return True
 
+    site_categories, ip_categories = geobuild.categories_from_template(template)
+    required = {"geosite.dat": site_categories, "geoip.dat": ip_categories}
     if not GEO_TRIM_ENABLED:
-        changed = mirror.mirror_geo_files()
+        changed = mirror.mirror_geo_files(required=required)
     else:
-        mirror.mirror_geo_files(geo_dir=GEO_CACHE_DIR)  # full -> private cache
-        site_categories, ip_categories = geobuild.categories_from_template(template)
+        mirror.mirror_geo_files(geo_dir=GEO_CACHE_DIR, required=required)  # full -> cache
         changed = geobuild.trim_all(GEO_CACHE_DIR, GEO_DIR, site_categories, ip_categories)
 
     # Happ and INCY both validate each served database against a <file>.sha256 sidecar

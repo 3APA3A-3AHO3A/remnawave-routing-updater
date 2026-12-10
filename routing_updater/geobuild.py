@@ -99,6 +99,38 @@ def parse_entries(data):
     return entries
 
 
+def categories_of(data):
+    """Strictly validate a whole .dat file and return its category names (UPPER).
+
+    Raises ``ValueError`` when the bytes are not a well-formed GeoSiteList/GeoIPList:
+    an empty file, an HTML error page, a truncated download, a top-level field other
+    than ``entry = 1`` or an entry without a category name. ``parse_entries`` is lenient
+    (a truncated last entry is silently cut short); this is the gate a downloaded file
+    must pass before it is served to clients, whose Xray refuses to start on a broken one.
+    """
+    if not data:
+        raise ValueError("empty file")
+    names = set()
+    pos = 0
+    n = len(data)
+    try:
+        while pos < n:
+            tag, pos = _read_varint(data, pos)
+            if tag != (1 << 3) | 2:
+                raise ValueError(f"unexpected top-level field (tag {tag}) at byte {pos}")
+            length, pos = _read_varint(data, pos)
+            if pos + length > n:
+                raise ValueError("truncated entry")
+            name = _country_code(data[pos:pos + length])
+            if not name:
+                raise ValueError(f"entry without a category name at byte {pos}")
+            names.add(name.upper())
+            pos += length
+    except IndexError:
+        raise ValueError("truncated varint") from None
+    return names
+
+
 def serialize_entries(chunks):
     """Wrap each entry as a top-level ``entry = 1`` field and concatenate."""
     out = bytearray()
@@ -160,18 +192,38 @@ def _trim_file(src, dst, wanted_upper, label):
     with open(src, "rb") as f:
         data = f.read()
 
-    new, found = trim_bytes(data, wanted_upper)
-
-    missing = wanted_upper - found
-    if missing:
-        logger.warning(f"{label}: categories not found in source: {', '.join(sorted(missing))}")
-    if not wanted_upper:
-        logger.warning(f"{label}: template references no categories — output will be empty.")
+    try:
+        categories_of(data)
+        new, found = trim_bytes(data, wanted_upper)
+    except (ValueError, IndexError) as e:
+        logger.error(f"{label}: source {src} is not a valid database ({e}) — keeping old copy.")
+        return False
 
     old = None
     if os.path.exists(dst):
         with open(dst, "rb") as f:
             old = f.read()
+
+    missing = wanted_upper - found
+    if missing:
+        # A category the clients get today must never silently vanish: their Xray would
+        # refuse to start ("failed to load geosite"). Keep serving the previous file.
+        try:
+            served = categories_of(old) if old else set()
+        except ValueError:
+            served = set()
+        lost = missing & served
+        if lost:
+            logger.error(
+                f"{label}: categories {', '.join(sorted(lost))} are used by the template and "
+                "present in the served file, but gone from the new source — NOT updating "
+                "(clients keep the previous copy). Fix the template or the source."
+            )
+            return False
+        logger.warning(f"{label}: categories not found in source: {', '.join(sorted(missing))}")
+    if not wanted_upper:
+        logger.warning(f"{label}: template references no categories — output will be empty.")
+
     if old == new:
         return False
 

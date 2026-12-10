@@ -82,3 +82,39 @@ def test_trim_all_writes_and_is_idempotent(tmp_path):
 
     # Second run with identical inputs must not rewrite anything.
     assert geobuild.trim_all(str(cache), str(out), {"PRIVATE", "CATEGORY-RU"}, {"PRIVATE"}) is False
+
+
+def test_categories_of_rejects_broken_files():
+    import pytest
+
+    good = _dat("PRIVATE", "GOOGLE")
+    assert geobuild.categories_of(good) == {"PRIVATE", "GOOGLE"}
+    for bad in (b"", b"<html>", good[:-2], good + b"\x08\x01"):
+        with pytest.raises(ValueError):
+            geobuild.categories_of(bad)
+
+
+def test_trim_keeps_served_file_when_used_category_vanishes(tmp_path):
+    cache, out = tmp_path / "cache", tmp_path / "out"
+    cache.mkdir()
+    out.mkdir()
+    (out / "geosite.dat").write_bytes(_dat("PRIVATE", "CATEGORY-RU"))
+    (cache / "geosite.dat").write_bytes(_dat("PRIVATE", "GOOGLE"))  # CATEGORY-RU gone
+    (cache / "geoip.dat").write_bytes(_dat("PRIVATE"))
+
+    geobuild.trim_all(str(cache), str(out), {"PRIVATE", "CATEGORY-RU"}, {"PRIVATE"})
+
+    names = [cc for cc, _ in geobuild.parse_entries((out / "geosite.dat").read_bytes())]
+    assert names == ["PRIVATE", "CATEGORY-RU"]  # previous copy still served
+
+
+def test_trim_skips_broken_source(tmp_path):
+    cache, out = tmp_path / "cache", tmp_path / "out"
+    cache.mkdir()
+    out.mkdir()
+    (out / "geoip.dat").write_bytes(_dat("PRIVATE"))
+    (cache / "geoip.dat").write_bytes(b"<html>")
+    (cache / "geosite.dat").write_bytes(_dat("PRIVATE"))
+
+    geobuild.trim_all(str(cache), str(out), {"PRIVATE"}, {"PRIVATE"})
+    assert (out / "geoip.dat").read_bytes() == _dat("PRIVATE")
