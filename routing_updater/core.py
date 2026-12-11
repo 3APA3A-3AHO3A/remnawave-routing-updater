@@ -393,6 +393,14 @@ def update_routing(client):
     last_updated, must_patch, new_state = decide_update(
         STAMP_MODE, geo_changed, state_data, time.time()
     )
+    if on_change and new_state.get("last_updated") != state_data.get("last_updated"):
+        # Persist the new stamp as "not applied yet" before touching the panel. If the
+        # PATCH fails, the next cycle sees an unchanged database (the served file is
+        # already new) — without this it would fall back to the old stamp, consider the
+        # panel up to date and never tell clients to re-download until the next upstream
+        # release. With it, the next cycle retries the same stamp.
+        new_state["applied"] = False
+        state.save_state(new_state)
 
     templating.apply_overrides(template, GEOIP_URL, GEOSITE_URL)
     templating.stamp_template(template, last_updated)
