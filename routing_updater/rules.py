@@ -25,7 +25,7 @@ def rule_named(rule, names):
     """True if the rule's name equals one of ``names`` exactly (case-insensitive, trimmed).
 
     Used for extra rules picked by their full name: a substring would be too greedy
-    (``xray`` also hits ``FixErrorVPN Xray``).
+    (``xray`` also hits e.g. ``Xray TV``).
     """
     if not isinstance(rule, dict) or not names:
         return False
@@ -172,15 +172,23 @@ def fallback_response_type(rule_list, default="XRAY_BASE64"):
     return default
 
 
-def insert_rule(rule_list, new_rule):
+def insert_rule(rule_list, new_rule, before_keyword=None):
     """Insert ``new_rule`` where it will actually be evaluated. Returns its index.
 
     Rules are matched top-down and the first hit wins, so a rule appended *after* the
     catch-all can never match — it would be dead config. We therefore insert directly
     above the first catch-all, and only fall back to appending when there is none.
+
+    ``before_keyword`` additionally puts the rule above the first rule whose name contains
+    it — for a client whose User-Agent another client's rule would also catch (DoDo's
+    "Happ/DoDoApp-compat" retry matches a ``Happ`` rule).
     """
     for index, rule in enumerate(rule_list):
-        if isinstance(rule, dict) and rule.get("enabled", True) and is_catch_all(rule):
+        if not isinstance(rule, dict):
+            continue
+        if (rule.get("enabled", True) and is_catch_all(rule)) or (
+            before_keyword and rule_matches(rule, before_keyword)
+        ):
             rule_list.insert(index, new_rule)
             return index
     rule_list.append(new_rule)

@@ -55,6 +55,16 @@ def encode_template(template):
     return base64.b64encode(json_str.encode("utf-8")).decode("utf-8")
 
 
+def encode_template_urlsafe(template):
+    """Compact JSON as Base64URL without ``=`` padding — the form DoDo recommends for links.
+
+    DoDo accepts plain Base64 too, but ``+``, ``/`` and ``=`` then have to survive a URL;
+    Base64URL needs no escaping at all.
+    """
+    json_str = json.dumps(template, separators=(",", ":"))
+    return base64.urlsafe_b64encode(json_str.encode("utf-8")).decode("utf-8").rstrip("=")
+
+
 # Happ-style DNS types -> v2run DNS types.
 _V2RUN_DNS_TYPES = {"doh": "DOH", "dou": "DOU", "dot": "DOT", "doq": "DOQ", "system": "SYSTEM"}
 _V2RUN_ROUTE_GROUPS = ("BLOCK", "DIRECT", "PROXY")
@@ -187,11 +197,11 @@ def to_v2run_profile(template):
 
 
 def build_links(template):
-    """Build the Happ/INCY/FixErrorVPN/v2run deep-links from an (already stamped) template.
+    """Build the Happ/INCY/DoDo/v2run deep-links from an (already stamped) template.
 
-    Happ, INCY and FixErrorVPN share one routing payload (the same Base64 string) — only
-    the scheme differs. v2run reads its own profile format, converted from the same
-    template by ``to_v2run_profile``. ``*_autorouting`` is ``None`` when no real
+    Happ, INCY and DoDo share one routing payload (the same JSON) — only the scheme
+    differs, and DoDo gets it as Base64URL. v2run reads its own profile format, converted
+    from the same template by ``to_v2run_profile``. ``*_autorouting`` is ``None`` when no real
     ``AUTOROUTING_URL`` is configured, so callers skip the autorouting header instead of
     pointing clients at a placeholder.
     """
@@ -203,10 +213,7 @@ def build_links(template):
         "incy_autorouting": (
             f"incy://autorouting/onadd/{AUTOROUTING_URL}" if AUTOROUTING_ENABLED else None
         ),
-        "fixerrorvpn_routing": f"fixerrorvpn://routing/onadd/{b64}",
-        "fixerrorvpn_autorouting": (
-            f"fixerrorvpn://autorouting/onadd/{AUTOROUTING_URL}" if AUTOROUTING_ENABLED else None
-        ),
+        "dodo_routing": f"dodo://routing/onadd/{encode_template_urlsafe(template)}",
         "v2run_routing": f"v2run://routing/onadd/{v2run_b64}",
     }
 

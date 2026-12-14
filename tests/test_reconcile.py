@@ -18,8 +18,7 @@ LINKS = {
     "happ_routing": "happ://routing/onadd/B64",
     "incy_routing": "incy://routing/onadd/B64",
     "incy_autorouting": None,
-    "fixerrorvpn_routing": "fixerrorvpn://routing/onadd/B64",
-    "fixerrorvpn_autorouting": None,
+    "dodo_routing": "dodo://routing/onadd/B64",
 }
 
 
@@ -66,7 +65,7 @@ def on_change_cycle(monkeypatch, saved):
     monkeypatch.setattr(state, "save_state", lambda data: saved.update(data))
     monkeypatch.setattr(core, "ENABLE_HAPP", True)
     monkeypatch.setattr(core, "ENABLE_INCY", False)
-    monkeypatch.setattr(core, "ENABLE_FIXERRORVPN", True)
+    monkeypatch.setattr(core, "ENABLE_DODO", True)
     monkeypatch.setattr(core, "ENABLE_V2RUN", False)  # covered in tests/test_v2run.py
     monkeypatch.setattr(core, "AUTOROUTING_ENABLED", False)
 
@@ -85,10 +84,10 @@ def test_unchanged_db_still_fills_a_newly_enabled_client(monkeypatch):
     saved = {}
     on_change_cycle(monkeypatch, saved)
     links = expected_links()
-    # Happ is already up to date; the FixErrorVPN rule has never been written.
+    # Happ is already up to date; the DoDo rule has never been written.
     client = Client(
         panel(
-            rule("FixErrorVPN Xray", [("fixerror-logo", "L")]),
+            rule("DoDo Xray", [("x-dodo-provider-logo-url", "L")]),
             rule("Happ", [("routing", links["happ_routing"])]),
         )
     )
@@ -96,11 +95,12 @@ def test_unchanged_db_still_fills_a_newly_enabled_client(monkeypatch):
     core.update_routing(client)
 
     assert client.patched is not None
-    fixerror = headers(client.patched, "FixErrorVPN Xray")
-    assert fixerror == {"fixerror-logo": "L", "routing": links["fixerrorvpn_routing"]}
+    dodo = headers(client.patched, "DoDo Xray")
+    assert dodo == {"x-dodo-provider-logo-url": "L", "routing": links["dodo_routing"]}
     # The stamp did not move: LastUpdated is still the one from the saved state.
-    payload = fixerror["routing"].split("onadd/", 1)[1]
-    assert json.loads(base64.b64decode(payload))["LastUpdated"] == STAMP
+    payload = dodo["routing"].split("onadd/", 1)[1]
+    payload += "=" * (-len(payload) % 4)  # DoDo gets unpadded Base64URL
+    assert json.loads(base64.urlsafe_b64decode(payload))["LastUpdated"] == STAMP
     assert saved["applied"] is True
 
 
@@ -111,8 +111,8 @@ def test_unchanged_db_and_panel_up_to_date_sends_nothing(monkeypatch):
     client = Client(
         panel(
             rule(
-                "FixErrorVPN Xray",
-                [("fixerror-logo", "L"), ("routing", links["fixerrorvpn_routing"])],
+                "DoDo Xray",
+                [("x-dodo-provider-logo-url", "L"), ("routing", links["dodo_routing"])],
             ),
             rule("Happ", [("routing", links["happ_routing"])]),
         )
@@ -130,7 +130,7 @@ def test_unchanged_db_restores_a_header_removed_by_hand(monkeypatch):
     links = expected_links()
     client = Client(
         panel(
-            rule("FixErrorVPN Xray", [("routing", links["fixerrorvpn_routing"])]),
+            rule("DoDo Xray", [("routing", links["dodo_routing"])]),
             rule("Happ", [("support-url", "S")]),  # routing deleted in the panel
         )
     )
@@ -149,14 +149,14 @@ def test_unchanged_db_restores_a_header_removed_by_hand(monkeypatch):
 def run(data, **kwargs):
     kwargs.setdefault("enable_happ", True)
     kwargs.setdefault("enable_incy", False)
-    kwargs.setdefault("enable_fixerrorvpn", True)
+    kwargs.setdefault("enable_dodo", True)
     kwargs.setdefault("happ_extra_rules", ("xray",))
     return core.apply_changes(data, LINKS, **kwargs)
 
 
 def test_extra_rule_gets_the_happ_routing_header_by_full_name():
     data = panel(
-        rule("FixErrorVPN Xray", [("fixerror-logo", "L")]),
+        rule("DoDo Xray", [("x-dodo-provider-logo-url", "L")]),
         rule("Xray", [("routing", "happ://routing/onadd/OLD")]),
         rule("Happ"),
     )
@@ -165,10 +165,10 @@ def test_extra_rule_gets_the_happ_routing_header_by_full_name():
 
     assert headers(data, "Xray") == {"routing": LINKS["happ_routing"]}
     assert headers(data, "Happ") == {"routing": LINKS["happ_routing"]}
-    # "xray" is a full-name match: the FixErrorVPN rule keeps its own scheme.
-    assert headers(data, "FixErrorVPN Xray") == {
-        "fixerror-logo": "L",
-        "routing": LINKS["fixerrorvpn_routing"],
+    # "xray" is a full-name match: the DoDo rule keeps its own scheme.
+    assert headers(data, "DoDo Xray") == {
+        "x-dodo-provider-logo-url": "L",
+        "routing": LINKS["dodo_routing"],
     }
     assert summary[0] == "Happ: 1 rule(s) updated + Xray"
 
@@ -176,7 +176,7 @@ def test_extra_rule_gets_the_happ_routing_header_by_full_name():
 def test_extra_rule_alone_does_not_stop_the_happ_rule_from_being_created():
     data = panel(rule("Xray"), {"name": "Fallback Base64", "responseType": "XRAY_BASE64"})
 
-    summary = run(data, enable_fixerrorvpn=False)
+    summary = run(data, enable_dodo=False)
 
     names = [r["name"] for r in data["responseRules"]["rules"]]
     assert names == ["Xray", "Happ", "Fallback Base64"]
@@ -188,7 +188,7 @@ def test_extra_rule_is_never_created_and_missing_one_only_warns(caplog):
     data = panel(rule("Happ"))
     before_names = [r["name"] for r in data["responseRules"]["rules"]]
 
-    summary = run(data, enable_fixerrorvpn=False)
+    summary = run(data, enable_dodo=False)
 
     assert [r["name"] for r in data["responseRules"]["rules"]] == before_names
     assert summary == ["Happ: 1 rule(s) updated"]
@@ -197,6 +197,6 @@ def test_extra_rule_is_never_created_and_missing_one_only_warns(caplog):
 
 def test_extra_rule_that_is_also_the_happ_rule_is_counted_once():
     data = panel(rule("Happ"))
-    summary = run(data, enable_fixerrorvpn=False, happ_extra_rules=("happ",))
+    summary = run(data, enable_dodo=False, happ_extra_rules=("happ",))
     assert summary[0].startswith("Happ: 1 rule(s) updated")
     assert "+" not in summary[0]

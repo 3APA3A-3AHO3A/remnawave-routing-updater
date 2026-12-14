@@ -72,7 +72,7 @@ def test_failed_patch_after_geo_change_is_retried_with_the_new_stamp(monkeypatch
     monkeypatch.setattr(core, "RETRY_ATTEMPTS", 1)
     monkeypatch.setattr(core, "ENABLE_HAPP", True)
     monkeypatch.setattr(core, "ENABLE_INCY", False)
-    monkeypatch.setattr(core, "ENABLE_FIXERRORVPN", False)
+    monkeypatch.setattr(core, "ENABLE_DODO", False)
     monkeypatch.setattr(core, "ENABLE_V2RUN", False)
 
     stamps = []

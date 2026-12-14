@@ -2,20 +2,14 @@
   "version": "1",
   "rules": [
     {
-      "name": "FixErrorVPN Xray",
+      "name": "DoDo",
       "enabled": true,
       "operator": "AND",
       "conditions": [
         {
           "headerName": "user-agent",
           "operator": "CONTAINS",
-          "value": "FixErrorVPN",
-          "caseSensitive": false
-        },
-        {
-          "headerName": "user-agent",
-          "operator": "CONTAINS",
-          "value": "Xray-core",
+          "value": "DoDoApp",
           "caseSensitive": false
         }
       ],
@@ -24,11 +18,7 @@
         "headers": [
           {
             "key": "routing",
-            "value": "fixerrorvpn://routing/onadd/BASE64"
-          },
-          {
-            "key": "autorouting",
-            "value": "fixerrorvpn://autorouting/onadd/https://panel.your-domain.com/routing.json"
+            "value": "dodo://routing/onadd/BASE64URL"
           }
         ]
       }
