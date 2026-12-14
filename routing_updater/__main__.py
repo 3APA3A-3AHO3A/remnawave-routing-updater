@@ -8,7 +8,7 @@ from .config import (
     API_TOKEN,
     AUTOROUTING_ENABLED,
     CREATE_MISSING_RULES,
-    ENABLE_FIXERRORVPN,
+    ENABLE_DODO,
     ENABLE_HAPP,
     ENABLE_INCY,
     ENABLE_V2RUN,
@@ -16,6 +16,7 @@ from .config import (
     GEO_TRIM_ENABLED,
     GEOIP_URL,
     GEOSITE_URL,
+    LEGACY_FIXERRORVPN_SET,
     PANEL_URL,
     PANEL_VERSION,
     STAMP_MODE,
@@ -39,12 +40,19 @@ def main():
         logger.error("CRITICAL ERROR: API_TOKEN is not set in .env!")
         raise SystemExit(1)
 
-    if not (ENABLE_HAPP or ENABLE_INCY or ENABLE_FIXERRORVPN or ENABLE_V2RUN):
+    if not (ENABLE_HAPP or ENABLE_INCY or ENABLE_DODO or ENABLE_V2RUN):
         logger.error(
-            "CRITICAL ERROR: ENABLE_HAPP, ENABLE_INCY, ENABLE_FIXERRORVPN and ENABLE_V2RUN "
+            "CRITICAL ERROR: ENABLE_HAPP, ENABLE_INCY, ENABLE_DODO and ENABLE_V2RUN "
             "are all disabled. Enable at least one in .env!"
         )
         raise SystemExit(1)
+
+    if LEGACY_FIXERRORVPN_SET:
+        logger.warning(
+            "ENABLE_FIXERRORVPN / FIXERRORVPN_RULE_MATCH are no longer supported (removed in "
+            "2.6.0) and are ignored. FixErrorVPN rules in the panel are not touched any more — "
+            "delete them there if nothing uses them, and drop the line from .env."
+        )
 
     if PANEL_VERSION not in ("auto", "2", "3"):
         logger.warning(
@@ -52,10 +60,10 @@ def main():
             "Valid values: auto, 2, 3."
         )
 
-    if (ENABLE_INCY or ENABLE_FIXERRORVPN) and not AUTOROUTING_ENABLED:
+    if ENABLE_INCY and not AUTOROUTING_ENABLED:
         logger.warning(
             "AUTOROUTING_URL not set (empty or still example.com) — the autorouting "
-            "header is skipped; INCY / FixErrorVPN will run on the routing header only. "
+            "header is skipped; INCY will run on the routing header only. "
             "Set a real link in .env to enable autorouting."
         )
 
@@ -94,7 +102,7 @@ def main():
         f"Service started. Interval: {UPDATE_INTERVAL} sec. | API: {PANEL_URL} | "
         f"Panel version: {PANEL_VERSION} | "
         f"Happ: {'on' if ENABLE_HAPP else 'off'}, Incy: {'on' if ENABLE_INCY else 'off'}, "
-        f"FixErrorVPN: {'on' if ENABLE_FIXERRORVPN else 'off'}, "
+        f"DoDo: {'on' if ENABLE_DODO else 'off'}, "
         f"v2run: {'on' if ENABLE_V2RUN else 'off'} | "
         f"Geo mirror: {'on' if GEO_MIRROR_ENABLED else 'off'}"
         f"{' (trimmed)' if GEO_MIRROR_ENABLED and GEO_TRIM_ENABLED else ''}, "

@@ -58,12 +58,16 @@ RETRY_ATTEMPTS = int(os.getenv("RETRY_ATTEMPTS", 3))
 ENABLE_HAPP = _as_bool(os.getenv("ENABLE_HAPP"), default=True)
 ENABLE_INCY = _as_bool(os.getenv("ENABLE_INCY"), default=True)
 
-# FixErrorVPN (Windows app) understands both the Happ-style ``routing`` header and the
-# INCY-style ``autorouting`` header, with its own ``fixerrorvpn://`` scheme. Unlike Happ
-# and INCY its rules are NEVER auto-created: they match on the app's own User-Agent
-# ("Xray-core/... FixErrorVPN/..." / "mihomo/... FixErrorVPN/...") and pick a response
-# type per core, which only the panel owner can set up. No matching rule -> a warning.
-ENABLE_FIXERRORVPN = _as_bool(os.getenv("ENABLE_FIXERRORVPN"), default=True)
+# DoDo (Android / iOS / macOS / Windows) reads the same routing JSON as Happ, delivered as
+# a ``dodo://routing/onadd/...`` link in the ``routing`` header. Handled like Happ: its rule
+# is updated, or created when missing — above the Happ rule, because DoDo may retry a
+# subscription with the User-Agent "Happ/DoDoApp-compat", which a Happ rule would catch.
+ENABLE_DODO = _as_bool(os.getenv("ENABLE_DODO"), default=True)
+
+# Removed in 2.6.0. Still read only to warn an operator whose .env sets it.
+LEGACY_FIXERRORVPN_SET = any(
+    os.getenv(name) is not None for name in ("ENABLE_FIXERRORVPN", "FIXERRORVPN_RULE_MATCH")
+)
 
 # v2run (iOS, successor of v2rayTUN) reads its own routing-profile format, so it gets a
 # converted copy of the same template in a ``v2run://routing/onadd/...`` header. Handled
@@ -74,13 +78,13 @@ ENABLE_V2RUN = _as_bool(os.getenv("ENABLE_V2RUN"), default=True)
 # Override if your rules are named something else, e.g. "Happ clients".
 HAPP_RULE_MATCH = os.getenv("HAPP_RULE_MATCH", "happ").strip().lower()
 INCY_RULE_MATCH = os.getenv("INCY_RULE_MATCH", "incy").strip().lower()
-FIXERRORVPN_RULE_MATCH = os.getenv("FIXERRORVPN_RULE_MATCH", "fixerrorvpn").strip().lower()
+DODO_RULE_MATCH = os.getenv("DODO_RULE_MATCH", "dodo").strip().lower()
 # "v2run" does not occur in "v2raytun", so the old app's rule is never picked up.
 V2RUN_RULE_MATCH = os.getenv("V2RUN_RULE_MATCH", "v2run").strip().lower()
 
 # Extra rules that should carry the Happ ``routing`` header too, picked by their FULL name
 # (comma-separated, case-insensitive), e.g. a generic "Xray" rule serving every Xray-based
-# client. Exact names on purpose: the substring "xray" would also hit "FixErrorVPN Xray".
+# client. Exact names on purpose: the substring "xray" would also hit e.g. "Xray TV".
 # These rules are only ever updated, never created.
 HAPP_EXTRA_RULES = tuple(
     name.strip().lower() for name in os.getenv("HAPP_EXTRA_RULES", "").split(",") if name.strip()
@@ -99,6 +103,7 @@ CREATE_MISSING_RULES = _as_bool(os.getenv("CREATE_MISSING_RULES"), default=True)
 HAPP_RESPONSE_TYPE = os.getenv("HAPP_RESPONSE_TYPE", "").strip()
 INCY_RESPONSE_TYPE = os.getenv("INCY_RESPONSE_TYPE", "").strip()
 V2RUN_RESPONSE_TYPE = os.getenv("V2RUN_RESPONSE_TYPE", "").strip()
+DODO_RESPONSE_TYPE = os.getenv("DODO_RESPONSE_TYPE", "").strip()
 
 # ---- Legacy cleanup (panel 2.x only) ----
 # On 2.x the panel still has the dedicated ``happRouting`` field, whose value is sent to

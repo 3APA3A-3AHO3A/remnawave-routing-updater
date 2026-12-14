@@ -16,11 +16,12 @@ from .config import (
     AUTOROUTING_URL,
     CLEAR_LEGACY_HAPP_ROUTING,
     CREATE_MISSING_RULES,
-    ENABLE_FIXERRORVPN,
+    DODO_RESPONSE_TYPE,
+    DODO_RULE_MATCH,
+    ENABLE_DODO,
     ENABLE_HAPP,
     ENABLE_INCY,
     ENABLE_V2RUN,
-    FIXERRORVPN_RULE_MATCH,
     GEO_CACHE_DIR,
     GEO_DIR,
     GEO_MIRROR_ENABLED,
@@ -44,7 +45,16 @@ from .runtime import interruptible_sleep, shutdown_event
 
 
 def _sync_client_rules(
-    data, *, keyword, rule_name, user_agent, kv_pairs, remove_keys, response_type, create_missing
+    data,
+    *,
+    keyword,
+    rule_name,
+    user_agent,
+    kv_pairs,
+    remove_keys,
+    response_type,
+    create_missing,
+    before_keyword=None,
 ):
     """Write ``kv_pairs`` into every rule named like ``keyword``; create one if none exist.
 
@@ -74,7 +84,9 @@ def _sync_client_rules(
     # it off the catch-all rule so creating the rule changes nothing but the header.
     effective_type = response_type or rules.fallback_response_type(rule_list)
     position = rules.insert_rule(
-        rule_list, rules.build_client_rule(rule_name, user_agent, kv_pairs, effective_type)
+        rule_list,
+        rules.build_client_rule(rule_name, user_agent, kv_pairs, effective_type),
+        before_keyword=before_keyword,
     )
     return (
         f"{rule_name}: no rule found — created at position {position + 1} "
@@ -95,43 +107,22 @@ def _autorouting_headers(routing_link, autorouting_link):
     return kv_pairs, ("autorouting",)
 
 
-def _sync_fixerrorvpn_rules(data, *, keyword, kv_pairs, remove_keys, note=""):
-    """Refresh FixErrorVPN rules in place. Never creates one — see ENABLE_FIXERRORVPN."""
-    container = data.get("responseRules")
-    existing = container.get("rules", []) if isinstance(container, dict) else []
-    touched = rules.apply_headers_to_matching_rules(
-        existing, keyword, kv_pairs, remove_keys=remove_keys
-    )
-    if touched:
-        return f"FixErrorVPN: {touched} rule(s) updated{note}"
-
-    logger.warning(
-        f"No response rule matching '{keyword}' found — FixErrorVPN routing was not "
-        "delivered. FixErrorVPN rules are never created automatically (they match the "
-        "app's User-Agent and need a response type per core): add them in the panel "
-        "(Subscription Settings -> Response Rules), e.g. 'FixErrorVPN Xray' (XRAY_JSON) and "
-        "'FixErrorVPN Mihomo' (MIHOMO), above the generic Xray/Happ rules — or set "
-        "FIXERRORVPN_RULE_MATCH / ENABLE_FIXERRORVPN=false."
-    )
-    return "FixErrorVPN: no rule found — skipped"
-
-
 def apply_changes(
     data,
     links,
     *,
     enable_happ,
     enable_incy,
-    enable_fixerrorvpn=False,
+    enable_dodo=False,
     enable_v2run=False,
     incy_autorouting=True,
-    fixerrorvpn_autorouting=True,
     happ_response_type=HAPP_RESPONSE_TYPE,
     incy_response_type=INCY_RESPONSE_TYPE,
     v2run_response_type=V2RUN_RESPONSE_TYPE,
+    dodo_response_type=DODO_RESPONSE_TYPE,
     happ_match=HAPP_RULE_MATCH,
     incy_match=INCY_RULE_MATCH,
-    fixerrorvpn_match=FIXERRORVPN_RULE_MATCH,
+    dodo_match=DODO_RULE_MATCH,
     v2run_match=V2RUN_RULE_MATCH,
     happ_extra_rules=HAPP_EXTRA_RULES,
     create_missing=CREATE_MISSING_RULES,
@@ -150,8 +141,9 @@ def apply_changes(
     whether the ``autorouting`` header is written. When no real ``AUTOROUTING_URL`` is
     configured, INCY ships the ``routing`` header alone — no broken autorouting link.
 
-    FixErrorVPN gets the same pair of headers as INCY (``fixerrorvpn://`` scheme), but its
-    rules are only ever updated, never created: ``create_missing`` does not apply to it.
+    DoDo is handled like Happ (one ``routing`` header with the same JSON, ``dodo://``
+    scheme). A missing DoDo rule is created above the Happ rule, not just above the
+    catch-all: DoDo may retry with the User-Agent ``Happ/DoDoApp-compat``.
 
     ``happ_extra_rules`` are full rule names (e.g. a generic ``Xray`` rule) that get the
     same Happ ``routing`` header. They are updated only, never created, and they do not
@@ -208,17 +200,18 @@ def apply_changes(
             + note
         )
 
-    if enable_fixerrorvpn:
-        autorouting_link = links.get("fixerrorvpn_autorouting") if fixerrorvpn_autorouting else None
-        kv_pairs, remove_keys = _autorouting_headers(links["fixerrorvpn_routing"], autorouting_link)
-        note = "" if autorouting_link else " (routing only, autorouting skipped)"
+    if enable_dodo:
         summary.append(
-            _sync_fixerrorvpn_rules(
+            _sync_client_rules(
                 data,
-                keyword=fixerrorvpn_match,
-                kv_pairs=kv_pairs,
-                remove_keys=remove_keys,
-                note=note,
+                keyword=dodo_match,
+                rule_name="DoDo",
+                user_agent="DoDoApp",
+                kv_pairs=[("routing", links["dodo_routing"])],
+                remove_keys=(),
+                response_type=dodo_response_type,
+                create_missing=create_missing,
+                before_keyword=happ_match,
             )
         )
 
@@ -425,10 +418,9 @@ def update_routing(client):
                 links,
                 enable_happ=ENABLE_HAPP,
                 enable_incy=ENABLE_INCY,
-                enable_fixerrorvpn=ENABLE_FIXERRORVPN,
+                enable_dodo=ENABLE_DODO,
                 enable_v2run=ENABLE_V2RUN,
                 incy_autorouting=AUTOROUTING_ENABLED,
-                fixerrorvpn_autorouting=AUTOROUTING_ENABLED,
             )
             extra = legacy_happ_cleanup(data, major)
 

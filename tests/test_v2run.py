@@ -13,9 +13,9 @@ from routing_updater import core, templating
 
 UUID = "0f2b0b3e-0000-4000-8000-000000000000"
 
-# The owner's real template, shortened.
+# A real-world template, shortened.
 TEMPLATE = {
-    "Name": "FixErrorVPN",
+    "Name": "MyVPN",
     "GlobalProxy": "true",
     "RouteOrder": "block-proxy-direct",
     "RemoteDNSType": "DoH",
@@ -43,8 +43,7 @@ LINKS = {
     "happ_routing": "happ://routing/onadd/B64",
     "incy_routing": "incy://routing/onadd/B64",
     "incy_autorouting": None,
-    "fixerrorvpn_routing": "fixerrorvpn://routing/onadd/B64",
-    "fixerrorvpn_autorouting": None,
+    "dodo_routing": "dodo://routing/onadd/B64",
     "v2run_routing": "v2run://routing/onadd/V2RUN",
 }
 
@@ -93,8 +92,8 @@ def test_profile_carries_the_same_rules_dns_and_geo():
     assert templating.to_v2run_profile(copy.deepcopy(TEMPLATE)) == {
         "v2run": 1,
         "profile": {
-            "id": templating.v2run_profile_id("FixErrorVPN"),
-            "name": "FixErrorVPN",
+            "id": templating.v2run_profile_id("MyVPN"),
+            "name": "MyVPN",
             "globalProxy": True,
             "routeOrder": ["BLOCK", "PROXY", "DIRECT"],
             "domainStrategy": "IPIfNonMatch",
@@ -172,8 +171,8 @@ def test_minimal_template_yields_a_minimal_profile():
 
 
 def test_profile_id_is_stable_and_shaped_like_the_apps_own():
-    first = templating.v2run_profile_id("FixErrorVPN")
-    assert first == templating.v2run_profile_id("FixErrorVPN")  # same on every cycle
+    first = templating.v2run_profile_id("MyVPN")
+    assert first == templating.v2run_profile_id("MyVPN")  # same on every cycle
     assert first != templating.v2run_profile_id("Example Networks LTD")
     assert len(first) == 13
     assert set(first) <= set("0123456789abcdefghijklmnopqrstuvwxyz")
@@ -271,7 +270,7 @@ def test_update_routing_sends_the_v2run_profile(monkeypatch):
     monkeypatch.setattr(core, "GEOSITE_URL", "https://mirror.example/geosite.dat")
     monkeypatch.setattr(core, "ENABLE_HAPP", False)
     monkeypatch.setattr(core, "ENABLE_INCY", False)
-    monkeypatch.setattr(core, "ENABLE_FIXERRORVPN", False)
+    monkeypatch.setattr(core, "ENABLE_DODO", False)
     monkeypatch.setattr(core, "ENABLE_V2RUN", True)
 
     class Client:
@@ -291,7 +290,7 @@ def test_update_routing_sends_the_v2run_profile(monkeypatch):
     # The mirror URLs from .env reach v2run too, versioned with the fresh stamp.
     assert profile["geo"]["geoipUrl"].startswith("https://mirror.example/geoip.dat?v=")
     assert profile["geo"]["geositeUrl"].startswith("https://mirror.example/geosite.dat?v=")
-    assert profile["name"] == "FixErrorVPN"
+    assert profile["name"] == "MyVPN"
 
 
 def test_same_stamp_means_same_link_so_on_geo_change_stays_quiet():
