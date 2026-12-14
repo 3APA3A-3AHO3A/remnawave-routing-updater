@@ -141,9 +141,10 @@ def apply_changes(
     whether the ``autorouting`` header is written. When no real ``AUTOROUTING_URL`` is
     configured, INCY ships the ``routing`` header alone — no broken autorouting link.
 
-    DoDo is handled like Happ (one ``routing`` header with the same JSON, ``dodo://``
-    scheme). A missing DoDo rule is created above the Happ rule, not just above the
-    catch-all: DoDo may retry with the User-Agent ``Happ/DoDoApp-compat``.
+    DoDo is handled like Happ (one ``routing`` header with the same JSON: the served
+    ``routing.json`` URL, or a ``dodo://`` link without one). A missing DoDo rule is
+    created above the Happ rule, not just above the catch-all: DoDo may retry with the
+    User-Agent ``Happ/DoDoApp-compat``.
 
     ``happ_extra_rules`` are full rule names (e.g. a generic ``Xray`` rule) that get the
     same Happ ``routing`` header. They are updated only, never created, and they do not

@@ -58,8 +58,9 @@ RETRY_ATTEMPTS = int(os.getenv("RETRY_ATTEMPTS", 3))
 ENABLE_HAPP = _as_bool(os.getenv("ENABLE_HAPP"), default=True)
 ENABLE_INCY = _as_bool(os.getenv("ENABLE_INCY"), default=True)
 
-# DoDo (Android / iOS / macOS / Windows) reads the same routing JSON as Happ, delivered as
-# a ``dodo://routing/onadd/...`` link in the ``routing`` header. Handled like Happ: its rule
+# DoDo (Android / iOS / macOS / Windows) reads the same routing JSON as Happ. Its ``routing``
+# header gets AUTOROUTING_URL (the served routing.json) or, when that is not set, the JSON
+# itself as a ``dodo://routing/onadd/...`` link. Handled like Happ: its rule
 # is updated, or created when missing — above the Happ rule, because DoDo may retry a
 # subscription with the User-Agent "Happ/DoDoApp-compat", which a Happ rule would catch.
 ENABLE_DODO = _as_bool(os.getenv("ENABLE_DODO"), default=True)

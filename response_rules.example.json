@@ -18,7 +18,7 @@
         "headers": [
           {
             "key": "routing",
-            "value": "dodo://routing/onadd/BASE64URL"
+            "value": "https://panel.your-domain.com/routing.json"
           }
         ]
       }
