@@ -43,7 +43,7 @@ The script changes subscription settings only through the **official Remnawave A
 **Client support**
 - Works on **Remnawave 2.x and 3.x** with the same image — the only API it writes to (Response Rules) is identical on both majors.
 - **Happ and INCY are both supported out of the box**, handled by the exact same code path — one less thing to configure or get wrong.
-- **DoDo (Android, iOS, macOS, Windows)** gets the same routing as Happ, with its own `dodo://` scheme.
+- **DoDo (Android, iOS, macOS, Windows)** gets the same routing as Happ: a link to the served `routing.json`.
 - **v2run (iOS, successor of v2rayTUN)** gets the same routing converted to its own profile format: the same rules, DNS and geo databases.
 - The routing link goes into the matching **Response Rule** and nowhere else. Custom response headers and any other header on the rule are never touched.
 - Missing rule? For Happ, INCY and v2run it is **auto-created**, directly above your catch-all rule, so manual panel setup is optional.
@@ -84,15 +84,16 @@ This default assumes clients can reach the database links. Where GitHub is block
 
 Each client type is controlled by its own toggle in `.env`, so you enable only what you need.
 
-All clients are handled the same way: the routing link is written into the `routing` header of the client's own **Response Rule** and nowhere else. INCY additionally supports `autorouting`, which Happ has no equivalent for. The routing JSON is the same for Happ, INCY and DoDo — only the scheme differs: `happ://`, `incy://`, `dodo://` (DoDo gets it as Base64URL). v2run has a profile format of its own, built from the same template (see below).
+All clients are handled the same way: the routing link is written into the `routing` header of the client's own **Response Rule** and nowhere else. INCY additionally supports `autorouting`, which Happ has no equivalent for. The routing JSON is the same for Happ, INCY and DoDo — only the delivery differs: `happ://`, `incy://`, and for DoDo a link to `routing.json`. v2run has a profile format of its own, built from the same template (see below).
 
 **Happ (`ENABLE_HAPP`) and INCY (`ENABLE_INCY`), both on by default.** For each enabled client the script updates the `routing` header of every response rule whose name contains `Happ` / `Incy` (case-insensitive), and creates one if none exists. Leaving a client enabled when you have no users on it costs one response rule and no requests, so there is rarely a reason to turn either off.
 
-**DoDo (`ENABLE_DODO`), on by default.** [DoDo](https://dodoproxy.app/) (Android, iOS, macOS, Windows) requests the subscription with the User-Agent `DoDoApp` (iOS) or `DoDoApp/<ver> (...)` (Android), and may retry with `Happ/DoDoApp-compat`. It reads routing in the same JSON as Happ (`DirectSites`, `ProxySites`, `RouteOrder`, DNS, geo database URLs, `LastUpdated`), but only through its own link — DoDo does not open `happ://`. The script writes `routing` = `dodo://routing/onadd/<Base64URL>` into every rule whose name contains `DoDo` (case-insensitive; the substring is set by `DODO_RULE_MATCH`).
+**DoDo (`ENABLE_DODO`), on by default.** [DoDo](https://dodoproxy.app/) (Android, iOS, macOS, Windows) requests the subscription with the User-Agent `DoDoApp` (iOS) or `DoDoApp/<ver> (...)` (Android), and may retry with `Happ/DoDoApp-compat`. It reads routing in the same JSON as Happ (`DirectSites`, `ProxySites`, `RouteOrder`, DNS, geo database URLs, `LastUpdated`), but does not open `happ://` links. The script writes the `routing` header into every rule whose name contains `DoDo` (case-insensitive; the substring is set by `DODO_RULE_MATCH`):
 
-- The string is Base64URL without trailing `=` — the form [DoDo recommends](https://dodoproxy.app/routing/) for links.
+- with `AUTOROUTING_URL` set — that URL of the served `routing.json` itself (the form verified in production): the app downloads the file and sees the new `LastUpdated`;
+- without it — `dodo://routing/onadd/<Base64URL>`: the same JSON inline, Base64URL without trailing `=` ([DoDo format](https://dodoproxy.app/routing/)).
 - No rule — one is created with the condition `user-agent` contains `DoDoApp` (case-insensitive) and placed **above the Happ rule**, or above the catch-all if there is no Happ rule. Otherwise the `Happ/DoDoApp-compat` retry would land in the Happ rule and get a `happ://` link DoDo does not understand. If you created the DoDo rule yourself, keep it above the Happ rule.
-- DoDo's other headers in the rule (`x-dodo-provider-logo-url`, `sub-expire`, `support-url` and so on) are left alone. A `routing` header pointing at a `routing.json` URL is replaced with the `dodo://` link: in `routing` DoDo expects JSON, Base64 or its own link, not a file address.
+- DoDo's other headers in the rule (`x-dodo-provider-logo-url`, `sub-expire`, `support-url` and so on) are left alone.
 - A new `LastUpdated` makes DoDo re-download the geo databases on the next subscription refresh.
 
 **v2run (`ENABLE_V2RUN`), on by default.** The v2run iOS app (successor of v2rayTUN) requests the subscription with the User-Agent `v2run/ios/<ver>` and reads routing in a format of its own. The script converts the same template into it and writes the `routing` = `v2run://routing/onadd/<Base64>` header into every rule whose name contains `v2run` (case-insensitive; the substring is set by `V2RUN_RULE_MATCH`; a `v2raytun` rule is left alone — it does not contain `v2run`). With no such rule, one is created above the catch-all, as for Happ and INCY.
@@ -146,7 +147,7 @@ All parameters live in the `.env` file (created from `.env.example`):
 | `CREATE_MISSING_RULES` | Create a Happ / INCY / DoDo / v2run rule above the catch-all when none matches | `true` |
 | `HAPP_RESPONSE_TYPE` / `INCY_RESPONSE_TYPE` / `DODO_RESPONSE_TYPE` / `V2RUN_RESPONSE_TYPE` | `responseType` for auto-created rules only; empty = inherit from the catch-all | — (inherit) |
 | `CLEAR_LEGACY_HAPP_ROUTING` | Panel 2.x only: null out the legacy `happRouting` field | `false` |
-| `AUTOROUTING_URL` | URL your web server serves `routing.json` from (optional; enables `autorouting` for INCY — unset = `routing` only) | — (unset) |
+| `AUTOROUTING_URL` | URL your web server serves `routing.json` from (optional; enables `autorouting` for INCY and the file link for DoDo — unset = `routing` only) | — (unset) |
 | `UPDATE_INTERVAL_SECONDS` | Update interval in seconds | `21600` (6 hours) |
 | `REQUEST_TIMEOUT_SECONDS` | HTTP request timeout for the API | `30` |
 | `RETRY_ATTEMPTS` | Number of retries on a network error | `3` |

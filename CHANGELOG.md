@@ -4,9 +4,9 @@
 
 ## 2.6.0 — 2026-12-14
 **Новый клиент — DoDo**
-- В правила ответа DoDo (имя содержит `dodo`, без учёта регистра; `DODO_RULE_MATCH`) пишется `routing` = `dodo://routing/onadd/<Base64URL>` — тот же JSON, что уходит Happ, в Base64URL без `=` (так DoDo рекомендует для ссылок). Ссылку `happ://` DoDo не открывает, поэтому роутинг Happ ему не подходит.
+- В правила ответа DoDo (имя содержит `dodo`, без учёта регистра; `DODO_RULE_MATCH`) пишется `routing` = `AUTOROUTING_URL` — ссылка на раздаваемый `routing.json` (тот же JSON, что у Happ; так DoDo проверен в работе). Без `AUTOROUTING_URL` — `dodo://routing/onadd/<Base64URL>` с тем же JSON. Ссылку `happ://` DoDo не открывает.
 - Нет правила — создаётся с условием `user-agent` содержит `DoDoApp` и ставится **выше правила Happ** (иначе над catch-all): DoDo может повторить запрос с User-Agent `Happ/DoDoApp-compat`, который поймало бы правило Happ. `responseType` наследуется у catch-all или задаётся `DODO_RESPONSE_TYPE`.
-- Остальные хэдеры DoDo в правиле (`x-dodo-provider-logo-url`, `sub-expire` и прочие) не трогаются. `routing` со ссылкой на `routing.json` заменяется на `dodo://`-ссылку.
+- Остальные хэдеры DoDo в правиле (`x-dodo-provider-logo-url`, `sub-expire` и прочие) не трогаются.
 - Новые переменные: `ENABLE_DODO` (по умолчанию `true`), `DODO_RULE_MATCH` (`dodo`), `DODO_RESPONSE_TYPE` (пусто).
 
 **Убрано — поддержка приложения FixErrorVPN**

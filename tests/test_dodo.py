@@ -1,4 +1,5 @@
-"""DoDo: the same routing JSON as Happ, as a ``dodo://routing/onadd/<Base64URL>`` link.
+"""DoDo: the same routing JSON as Happ — the served routing.json URL, or inline as a
+``dodo://routing/onadd/<Base64URL>`` link when no public URL is configured.
 
 Handled like Happ: the rule is updated in place, or created when missing — above the Happ
 rule, since DoDo may retry a subscription with the User-Agent ``Happ/DoDoApp-compat``.
@@ -65,7 +66,17 @@ def run(data, **kwargs):
     return core.apply_changes(data, LINKS, **kwargs)
 
 
-def test_link_carries_the_happ_json_as_unpadded_base64url():
+def test_routing_is_the_served_routing_json_url_when_configured(monkeypatch):
+    # The form a live DoDo rule already works with: a plain URL of the served routing.json.
+    monkeypatch.setattr(templating, "AUTOROUTING_ENABLED", True)
+    monkeypatch.setattr(templating, "AUTOROUTING_URL", "https://sub.example/routing.json")
+    assert templating.build_links(dict(TEMPLATE))["dodo_routing"] == (
+        "https://sub.example/routing.json"
+    )
+
+
+def test_link_carries_the_happ_json_as_unpadded_base64url(monkeypatch):
+    monkeypatch.setattr(templating, "AUTOROUTING_ENABLED", False)
     links = templating.build_links(dict(TEMPLATE))
     link = links["dodo_routing"]
     payload = link.removeprefix("dodo://routing/onadd/")
