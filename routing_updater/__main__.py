@@ -16,7 +16,6 @@ from .config import (
     GEO_TRIM_ENABLED,
     GEOIP_URL,
     GEOSITE_URL,
-    LEGACY_FIXERRORVPN_SET,
     PANEL_URL,
     PANEL_VERSION,
     STAMP_MODE,
@@ -46,13 +45,6 @@ def main():
             "are all disabled. Enable at least one in .env!"
         )
         raise SystemExit(1)
-
-    if LEGACY_FIXERRORVPN_SET:
-        logger.warning(
-            "ENABLE_FIXERRORVPN / FIXERRORVPN_RULE_MATCH are no longer supported (removed in "
-            "2.6.0) and are ignored. FixErrorVPN rules in the panel are not touched any more — "
-            "delete them there if nothing uses them, and drop the line from .env."
-        )
 
     if PANEL_VERSION not in ("auto", "2", "3"):
         logger.warning(

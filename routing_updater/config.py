@@ -65,11 +65,6 @@ ENABLE_INCY = _as_bool(os.getenv("ENABLE_INCY"), default=True)
 # subscription with the User-Agent "Happ/DoDoApp-compat", which a Happ rule would catch.
 ENABLE_DODO = _as_bool(os.getenv("ENABLE_DODO"), default=True)
 
-# Removed in 2.6.0. Still read only to warn an operator whose .env sets it.
-LEGACY_FIXERRORVPN_SET = any(
-    os.getenv(name) is not None for name in ("ENABLE_FIXERRORVPN", "FIXERRORVPN_RULE_MATCH")
-)
-
 # v2run (iOS, successor of v2rayTUN) reads its own routing-profile format, so it gets a
 # converted copy of the same template in a ``v2run://routing/onadd/...`` header. Handled
 # like Happ and INCY: its rule is updated, or created above the catch-all when missing.
