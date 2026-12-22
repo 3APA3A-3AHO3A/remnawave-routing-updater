@@ -1,0 +1,19 @@
+$schema: https://api.gitbook.com/gitbook-docs.yaml
+site:
+  title: remnawave-routing-updater
+  structure:
+    - type: space
+      key: docs-ru
+      title: Русский
+      path: ru
+      default: true
+      content:
+        directory: ./ru
+        language: ru
+    - type: space
+      key: docs-en
+      title: English
+      path: en
+      content:
+        directory: ./en
+        language: en
