@@ -408,3 +408,22 @@ def test_verify_autorouting_url_never_raises_on_network_error(monkeypatch):
 
     monkeypatch.setattr(core.requests, "get", boom)
     assert core.verify_autorouting_url("https://sub.example/routing.json") is False
+
+
+def test_incy_geo_update_interval_is_written_only_for_incy():
+    data = settings(responseRules={"version": "1", "rules": [{"name": "Happ"}, {"name": "Incy"}]})
+    core.apply_changes(data, LINKS, enable_happ=True, enable_incy=True, incy_geo_update_hours=6)
+    assert headers_of(data, 0) == {"routing": LINKS["happ_routing"]}
+    assert headers_of(data, 1)["routing-geo-update-interval"] == "6"
+
+
+def test_incy_geo_update_interval_set_by_hand_is_kept_when_not_managed():
+    headers = [{"key": "routing-geo-update-interval", "value": "168"}]
+    data = settings(
+        responseRules={
+            "version": "1",
+            "rules": [{"name": "Incy", "responseModifications": {"headers": headers}}],
+        }
+    )
+    core.apply_changes(data, LINKS, enable_happ=False, enable_incy=True)
+    assert headers_of(data)["routing-geo-update-interval"] == "168"

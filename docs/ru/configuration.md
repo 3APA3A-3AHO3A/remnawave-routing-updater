@@ -25,3 +25,4 @@
 | `GEOIP_SOURCE_URL` / `GEOSITE_SOURCE_URL` | Откуда сервер берёт базы | GitHub Loyalsoldier |
 | `STAMP_MODE` | Метка `LastUpdated`: `interval` или `on_geo_change` | `interval` |
 | `GEO_TRIM_ENABLED` | Отдавать только категории из шаблона (серверный `UseChunkFiles`) | `false` |
+| `INCY_GEO_AUTO_UPDATE` | Писать в правило INCY хэдер `routing-geo-update-interval` = `UPDATE_INTERVAL_SECONDS` в часах; действует только при включённом зеркале и заданных `GEOIP_URL` / `GEOSITE_URL` | `true` |

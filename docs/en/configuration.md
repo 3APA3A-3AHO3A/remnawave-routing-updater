@@ -25,3 +25,4 @@ All parameters live in the `.env` file (created from `.env.example`):
 | `GEOIP_SOURCE_URL` / `GEOSITE_SOURCE_URL` | Upstream the server pulls the databases from | Loyalsoldier GitHub |
 | `STAMP_MODE` | `LastUpdated` bump: `interval` or `on_geo_change` | `interval` |
 | `GEO_TRIM_ENABLED` | Serve only the template's categories (server-side `UseChunkFiles`) | `false` |
+| `INCY_GEO_AUTO_UPDATE` | Write the `routing-geo-update-interval` header into the INCY rule = `UPDATE_INTERVAL_SECONDS` in hours; works only with the mirror on and `GEOIP_URL` / `GEOSITE_URL` set | `true` |

@@ -25,8 +25,8 @@ SUBSCRIPTION_TYPES = frozenset(
     {"XRAY_JSON", "XRAY_BASE64", "MIHOMO", "STASH", "CLASH", "SINGBOX"}
 )
 
-# Headers that carry another client's routing link and are never inherited.
-ROUTING_HEADERS = ("routing", "autorouting")
+# Routing headers of another client (its link, its database schedule) — never inherited.
+ROUTING_HEADERS = ("routing", "autorouting", "routing-geo-update-interval")
 
 
 def rule_matches(rule, keyword):
