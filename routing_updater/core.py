@@ -294,7 +294,7 @@ def verify_autorouting_url(url=AUTOROUTING_URL, timeout=REQUEST_TIMEOUT):
     if resp.status_code != 200:
         logger.warning(
             f"AUTOROUTING_URL check: {url} returned HTTP {resp.status_code}. The reverse "
-            "proxy is not serving routing.json — see the reverse proxy section of the README."
+            "proxy is not serving routing.json — see docs/en/reverse-proxy.md in the repository."
         )
         return False
 
