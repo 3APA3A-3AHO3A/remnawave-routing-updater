@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="#быстрый-старт">🚀 Быстрый старт</a> &nbsp;·&nbsp; <a href="#документация">📘 Документация</a> &nbsp;·&nbsp; <a href="docs/ru/troubleshooting.md">🩺 Если не работает</a> &nbsp;·&nbsp; <a href="README.en.md">🇬🇧 English</a>
+  <a href="#быстрый-старт">🚀 Быстрый старт</a> &nbsp;·&nbsp; <a href="https://rw-tools.gitbook.io/remnawave-routing-updater/">📘 Документация</a> &nbsp;·&nbsp; <a href="docs/ru/troubleshooting.md">🩺 Если не работает</a> &nbsp;·&nbsp; <a href="README.en.md">🇬🇧 English</a>
 </p>
 
 Небольшой сервис в Docker для панели [Remnawave](https://github.com/remnawave). Он следит, чтобы у приложений **Happ**, **INCY**, **DoDo** и **v2run** были свежие правила роутинга и гео-базы (`geoip`, `geosite`). Настроили один раз, дальше он обновляет всё сам, по умолчанию раз в 6 часов.
@@ -53,6 +53,8 @@ docker logs -f remna-routing-updater
 Обновить сервис: `docker compose pull && docker compose up -d`.
 
 ## Документация
+
+Удобнее читать на сайте, там меню и поиск: **[rw-tools.gitbook.io/remnawave-routing-updater](https://rw-tools.gitbook.io/remnawave-routing-updater/)**. Те же страницы в репозитории:
 
 | Страница | О чём |
 |---|---|
