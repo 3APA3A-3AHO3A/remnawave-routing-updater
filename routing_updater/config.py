@@ -55,8 +55,8 @@ API_TOKEN = os.getenv("API_TOKEN", "")
 PANEL_VERSION = os.getenv("PANEL_VERSION", "auto").strip().lower()
 
 # The autorouting link is considered configured only when a real URL is given.
-# Empty or a placeholder from the docs (example.com, your-domain.com) means "not set": INCY then runs on the
-# routing header alone (like Happ), without shipping a broken autorouting header.
+# Empty or a placeholder from the docs (example.com, your-domain.com) means "not set":
+# INCY then runs on the routing header alone (like Happ), without a broken autorouting one.
 AUTOROUTING_URL = _public_url("AUTOROUTING_URL")
 AUTOROUTING_ENABLED = bool(AUTOROUTING_URL)
 UPDATE_INTERVAL = int(os.getenv("UPDATE_INTERVAL_SECONDS", 21600))
