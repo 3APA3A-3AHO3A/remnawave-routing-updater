@@ -47,7 +47,11 @@ jobs:
           else
             # тег уже есть — версия выпущена (или её выпускает запуск по этому тегу)
             TAGS=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$V" --jq '.[].ref')
-            if grep -qxF "refs/tags/v$V" <<< "$TAGS"; then NEW=false; fi
+            if grep -qxF "refs/tags/v$V" <<< "$TAGS"; then
+              NEW=false
+            elif [ -z "$(awk -v v="$V" '$0 ~ "^## "v" " {f=1; next} /^## / && f {exit} f' CHANGELOG.md | tr -d '[:space:]')" ]; then
+              echo "::error::В CHANGELOG.md нет раздела «## $V — …»"; exit 1
+            fi
           fi
           echo "Версия $V, выпускать: $NEW"
           echo "version=$V" >> "$GITHUB_OUTPUT"; echo "new=$NEW" >> "$GITHUB_OUTPUT"
