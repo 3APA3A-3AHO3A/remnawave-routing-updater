@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="#quick-start">🚀 Quick start</a> &nbsp;·&nbsp; <a href="#documentation">📘 Documentation</a> &nbsp;·&nbsp; <a href="docs/en/troubleshooting.md">🩺 Troubleshooting</a> &nbsp;·&nbsp; <a href="README.md">🇷🇺 Русский</a>
+  <a href="#quick-start">🚀 Quick start</a> &nbsp;·&nbsp; <a href="https://rw-tools.gitbook.io/remnawave-routing-updater/en/">📘 Documentation</a> &nbsp;·&nbsp; <a href="docs/en/troubleshooting.md">🩺 Troubleshooting</a> &nbsp;·&nbsp; <a href="README.md">🇷🇺 Русский</a>
 </p>
 
 A small Docker service for the [Remnawave](https://github.com/remnawave) panel. It keeps routing rules and geo databases (`geoip`, `geosite`) fresh in the **Happ**, **INCY**, **DoDo** and **v2run** apps. Set it up once and it updates everything by itself, every 6 hours by default.
@@ -53,6 +53,8 @@ When all is well, the log shows `Remnawave database updated successfully!`. Step
 To update the service: `docker compose pull && docker compose up -d`.
 
 ## Documentation
+
+Easier to read on the site, with a menu and search: **[rw-tools.gitbook.io/remnawave-routing-updater/en](https://rw-tools.gitbook.io/remnawave-routing-updater/en/)**. The same pages in the repository:
 
 | Page | What it covers |
 |---|---|
