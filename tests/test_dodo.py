@@ -216,3 +216,12 @@ def test_client_served_by_no_rule_is_not_let_in():
     assert data == before
     run(data, dodo_response_type="XRAY_JSON")
     assert [r["name"] for r in data["responseRules"]["rules"]] == ["Clash", "DoDo"]
+
+
+@pytest.mark.parametrize("empty", [None, {"version": "1", "rules": []}])
+def test_empty_panel_gets_rules_for_every_client(empty):
+    data = {"uuid": UUID, "responseRules": empty}
+    run(data, enable_happ=True, enable_incy=True, enable_v2run=True)
+    names = [r["name"] for r in data["responseRules"]["rules"]]
+    assert sorted(names) == ["DoDo", "Happ", "Incy", "v2run"]
+    assert names.index("DoDo") < names.index("Happ")

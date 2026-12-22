@@ -65,6 +65,7 @@ def _sync_client_rules(
     create_missing,
     before_keyword=None,
     sample_user_agents,
+    had_rules,
 ):
     """Write ``kv_pairs`` into every rule named like ``keyword``; create one if none exist.
 
@@ -92,7 +93,7 @@ def _sync_client_rules(
     # The rule that answers this client today. Taking over its type and modifications means
     # that creating the rule changes nothing for the client but the routing headers.
     serving = rules.find_serving_rule(existing or [], sample_user_agents)
-    if not response_type and existing:
+    if not response_type and had_rules:
         if not serving:
             logger.warning(
                 f"No response rule answers {rule_name} in general, so the panel refuses it "
@@ -193,6 +194,10 @@ def apply_changes(
     link carries its own profile format — see ``templating.to_v2run_profile``.
     """
     summary = []
+    # Decided once: the first created rule must not make an empty panel look like one that
+    # refuses the other clients.
+    container = data.get("responseRules")
+    had_rules = bool(container.get("rules")) if isinstance(container, dict) else False
 
     if enable_happ:
         happ_pairs = [("routing", links["happ_routing"])]
@@ -202,6 +207,7 @@ def apply_changes(
             rule_name="Happ",
             user_agent="Happ",
             sample_user_agents=SAMPLE_USER_AGENTS["Happ"],
+            had_rules=had_rules,
             kv_pairs=happ_pairs,
             remove_keys=(),
             response_type=happ_response_type,
@@ -234,6 +240,7 @@ def apply_changes(
                 rule_name="Incy",
                 user_agent="Incy",
                 sample_user_agents=SAMPLE_USER_AGENTS["Incy"],
+                had_rules=had_rules,
                 kv_pairs=kv_pairs,
                 remove_keys=remove_keys,
                 response_type=incy_response_type,
@@ -250,6 +257,7 @@ def apply_changes(
                 rule_name="DoDo",
                 user_agent="DoDoApp",
                 sample_user_agents=SAMPLE_USER_AGENTS["DoDo"],
+                had_rules=had_rules,
                 kv_pairs=[("routing", links["dodo_routing"])],
                 remove_keys=(),
                 response_type=dodo_response_type,
@@ -266,6 +274,7 @@ def apply_changes(
                 rule_name="v2run",
                 user_agent="v2run",
                 sample_user_agents=SAMPLE_USER_AGENTS["v2run"],
+                had_rules=had_rules,
                 kv_pairs=[("routing", links["v2run_routing"])],
                 remove_keys=(),
                 response_type=v2run_response_type,
