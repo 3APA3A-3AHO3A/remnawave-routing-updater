@@ -165,7 +165,8 @@ def _extract(entries, prefix):
     for raw in entries or []:
         item = str(raw).strip()
         if item.lower().startswith(prefix):
-            name = item[len(prefix):].split("@", 1)[0].strip()
+            # "geoip:!ru" (everything except RU) needs the same category as "geoip:ru"
+            name = item[len(prefix):].split("@", 1)[0].strip().removeprefix("!")
             if name:
                 out.add(name.upper())
     return out

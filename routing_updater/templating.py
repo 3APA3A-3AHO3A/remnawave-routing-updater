@@ -229,8 +229,11 @@ def save_output(template):
     """Write the template to OUTPUT_PATH (served to INCY autorouting). Returns bool."""
     try:
         os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
-        with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
+        # atomic: the web server never hands out a half-written file
+        tmp = OUTPUT_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump(template, f, indent=2)
+        os.replace(tmp, OUTPUT_PATH)
         logger.info(f"File {OUTPUT_PATH} saved successfully.")
         return True
     except Exception as e:

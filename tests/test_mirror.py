@@ -54,7 +54,9 @@ def test_first_download_writes_file_and_etag(tmp_path, monkeypatch):
 
 
 def test_unchanged_returns_false_and_sends_etag(tmp_path, monkeypatch):
+    (tmp_path / "geoip.dat").write_bytes(DATA)
     (tmp_path / "geoip.dat.etag").write_text('"abc"')
+    (tmp_path / "geoip.dat.etag.sha256").write_text(hashlib.sha256(DATA).hexdigest())
     seen = {}
 
     def fake_get(url, headers=None, timeout=None):
@@ -159,3 +161,46 @@ def test_dropping_an_unused_category_is_fine(tmp_path, monkeypatch):
     monkeypatch.setattr(mirror.requests, "get", _serve(new, _sum(new)))
 
     assert _run(tmp_path, {"geosite.dat": {"PRIVATE"}}) is True
+
+
+@pytest.mark.parametrize("local", [None, b"damaged", OK])
+def test_missing_or_changed_file_is_downloaded_despite_the_etag(tmp_path, monkeypatch, local):
+    seen = []
+
+    def fake_get(url, headers=None, timeout=None):
+        if url.endswith(".sha256sum"):
+            return FakeResp(200, _sum(DATA))
+        seen.append(headers or {})
+        return FakeResp(304) if headers else FakeResp(200, DATA, etag='"new"')
+
+    monkeypatch.setattr(mirror.requests, "get", fake_get)
+    assert _run(tmp_path) is True
+    if local is None:
+        (tmp_path / "geosite.dat").unlink()
+    else:
+        (tmp_path / "geosite.dat").write_bytes(local)
+
+    assert _run(tmp_path) is True
+    assert (tmp_path / "geosite.dat").read_bytes() == DATA
+    assert _run(tmp_path) is False
+    assert seen == [{}, {}, {"If-None-Match": '"new"'}]
+
+
+def test_same_content_is_not_reported_as_a_change(tmp_path, monkeypatch):
+    # First run after an upgrade: the file and its ETag are there, the hash is not yet.
+    (tmp_path / "geosite.dat").write_bytes(DATA)
+    (tmp_path / "geosite.dat.etag").write_text('"old"')
+    monkeypatch.setattr(mirror.requests, "get", _serve(DATA, _sum(DATA)))
+    assert _run(tmp_path) is False
+    assert (tmp_path / "geosite.dat.etag").read_text() == '"new"'
+
+
+def test_change_is_reported_even_if_the_etag_cannot_be_stored(tmp_path, monkeypatch):
+    def no_space(path, text):
+        raise OSError("No space left on device")
+
+    (tmp_path / "geosite.dat").write_bytes(OK)
+    monkeypatch.setattr(mirror.requests, "get", _serve(DATA, _sum(DATA)))
+    monkeypatch.setattr(mirror, "_write_text", no_space)
+    assert _run(tmp_path) is True
+    assert (tmp_path / "geosite.dat").read_bytes() == DATA

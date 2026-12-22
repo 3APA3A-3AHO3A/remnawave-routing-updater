@@ -6,7 +6,10 @@ rule, since DoDo may retry a subscription with the User-Agent ``Happ/DoDoApp-com
 """
 
 import base64
+import copy
 import json
+
+import pytest
 
 from routing_updater import core, rules, templating
 
@@ -152,3 +155,73 @@ def test_disabled_dodo_leaves_its_rule_alone():
 def test_insert_rule_before_keyword_or_catch_all_whichever_comes_first():
     rule_list = [{"name": "A", "conditions": [1]}, fallback(), {"name": "Happ", "conditions": [1]}]
     assert rules.insert_rule(rule_list, {"name": "DoDo"}, before_keyword="happ") == 1
+
+
+def test_created_rule_inherits_from_the_rule_that_serves_the_client():
+    generic = rule("Xray", "app", [("routing", "happ://x"), ("support-url", "S")])
+    generic["conditions"][0]["caseSensitive"] = False
+    generic["responseModifications"].update(
+        excludeHostsByTags=["TAG"], subscriptionTemplate="T", disableHwidCheck=True
+    )
+    before = copy.deepcopy(generic)
+    data = panel(generic, fallback("BLOCK"))
+
+    run(data)
+
+    created, kept, _ = data["responseRules"]["rules"]
+    assert created["name"] == "DoDo"  # above the rule that would otherwise answer first
+    assert created["responseType"] == "XRAY_JSON"
+    assert headers(created) == [("support-url", "S"), ("routing", LINKS["dodo_routing"])]
+    assert created["responseModifications"]["excludeHostsByTags"] == ["TAG"]
+    assert created["responseModifications"]["subscriptionTemplate"] == "T"
+    assert created["responseModifications"]["disableHwidCheck"] is True
+    assert kept == before
+
+
+def test_blocked_client_gets_no_rule_unless_a_type_is_set(caplog):
+    for blocked in ("BLOCK", "STATUS_CODE_404", "STATUS_CODE_451", "SOCKET_DROP", "BROWSER"):
+        data = panel(rule("Happ", "Happ"), fallback(blocked))
+        before = copy.deepcopy(data)
+        assert run(data) == [f"DoDo: answered with {blocked} — skipped"]
+        assert data == before
+    assert any("DODO_RESPONSE_TYPE" in r.getMessage() for r in caplog.records)
+
+    data = panel(fallback("BLOCK"))
+    data["responseRules"]["rules"][0]["responseModifications"] = {"respondWithRemarks": ["no"]}
+    run(data, dodo_response_type="XRAY_JSON")
+    created = data["responseRules"]["rules"][0]
+    assert created["responseType"] == "XRAY_JSON"
+    assert list(created["responseModifications"]) == ["headers"]
+
+
+@pytest.mark.parametrize("kind", ["BLOCK", "XRAY_BASE64"])
+def test_rule_for_some_versions_stays_above_and_is_not_copied(kind):
+    old = rule("Outdated", r"^Happ/[1-4]\.", response_type=kind)
+    old["conditions"][0].update(operator="REGEX", caseSensitive=True)
+    old["responseModifications"] = {"respondWithRemarks": ["Update the app"]}
+    data = panel(old, fallback("XRAY_JSON"))
+
+    run(data, enable_happ=True, enable_dodo=False)
+
+    assert [r["name"] for r in data["responseRules"]["rules"]] == ["Outdated", "Happ", "Fallback"]
+    created = data["responseRules"]["rules"][1]
+    assert created["responseType"] == "XRAY_JSON"
+    assert list(created["responseModifications"]) == ["headers"]
+
+
+def test_client_served_by_no_rule_is_not_let_in():
+    data = panel(rule("Clash", "clash"))
+    before = copy.deepcopy(data)
+    assert run(data) == ["DoDo: not served by any rule — skipped"]
+    assert data == before
+    run(data, dodo_response_type="XRAY_JSON")
+    assert [r["name"] for r in data["responseRules"]["rules"]] == ["Clash", "DoDo"]
+
+
+@pytest.mark.parametrize("empty", [None, {"version": "1", "rules": []}])
+def test_empty_panel_gets_rules_for_every_client(empty):
+    data = {"uuid": UUID, "responseRules": empty}
+    run(data, enable_happ=True, enable_incy=True, enable_v2run=True)
+    names = [r["name"] for r in data["responseRules"]["rules"]]
+    assert sorted(names) == ["DoDo", "Happ", "Incy", "v2run"]
+    assert names.index("DoDo") < names.index("Happ")
