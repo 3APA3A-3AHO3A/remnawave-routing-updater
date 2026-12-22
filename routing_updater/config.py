@@ -5,6 +5,7 @@ touches ``os.getenv`` directly — it just imports typed constants from here.
 """
 
 import os
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
@@ -15,6 +16,30 @@ def _as_bool(value, default=False):
     if value is None:
         return default
     return str(value).strip().lower() in ("1", "true", "yes", "on")
+
+
+# Hosts used in the documentation and in .env.example: such a URL was never filled in.
+_PLACEHOLDER_HOSTS = ("example.com", "your-domain.com")
+
+
+def is_placeholder_url(url):
+    """True if the URL points at a documentation host (or its subdomain)."""
+    try:
+        host = (urlsplit(url if "://" in url else f"//{url}").hostname or "").lower()
+    except ValueError:
+        return False
+    return any(host == name or host.endswith(f".{name}") for name in _PLACEHOLDER_HOSTS)
+
+
+def _public_url(name):
+    """A URL handed to clients; empty when it is unset or still a placeholder."""
+    url = os.getenv(name, "").strip()
+    return "" if is_placeholder_url(url) else url
+
+
+def _rule_match(name, default):
+    """Substring for finding a client's rule. An empty value would match every rule."""
+    return os.getenv(name, "").strip().lower() or default
 
 
 PANEL_URL = os.getenv("PANEL_URL", "http://remnawave:3000").rstrip("/")
@@ -29,12 +54,11 @@ API_TOKEN = os.getenv("API_TOKEN", "")
 # the legacy cleanup below — never the payload we send.
 PANEL_VERSION = os.getenv("PANEL_VERSION", "auto").strip().lower()
 
-AUTOROUTING_URL = os.getenv("AUTOROUTING_URL", "https://example.com/routing.json")
-
 # The autorouting link is considered configured only when a real URL is given.
-# Empty or the example.com placeholder means "not set": INCY then runs on the
+# Empty or a placeholder from the docs (example.com, your-domain.com) means "not set": INCY then runs on the
 # routing header alone (like Happ), without shipping a broken autorouting header.
-AUTOROUTING_ENABLED = bool(AUTOROUTING_URL) and "example.com" not in AUTOROUTING_URL
+AUTOROUTING_URL = _public_url("AUTOROUTING_URL")
+AUTOROUTING_ENABLED = bool(AUTOROUTING_URL)
 UPDATE_INTERVAL = int(os.getenv("UPDATE_INTERVAL_SECONDS", 21600))
 
 TEMPLATE_PATH = os.getenv("TEMPLATE_PATH", "/app/template.json")
@@ -72,11 +96,11 @@ ENABLE_V2RUN = _as_bool(os.getenv("ENABLE_V2RUN"), default=True)
 
 # Substring used to find each client's rule (case-insensitive match on the rule name).
 # Override if your rules are named something else, e.g. "Happ clients".
-HAPP_RULE_MATCH = os.getenv("HAPP_RULE_MATCH", "happ").strip().lower()
-INCY_RULE_MATCH = os.getenv("INCY_RULE_MATCH", "incy").strip().lower()
-DODO_RULE_MATCH = os.getenv("DODO_RULE_MATCH", "dodo").strip().lower()
+HAPP_RULE_MATCH = _rule_match("HAPP_RULE_MATCH", "happ")
+INCY_RULE_MATCH = _rule_match("INCY_RULE_MATCH", "incy")
+DODO_RULE_MATCH = _rule_match("DODO_RULE_MATCH", "dodo")
 # "v2run" does not occur in "v2raytun", so the old app's rule is never picked up.
-V2RUN_RULE_MATCH = os.getenv("V2RUN_RULE_MATCH", "v2run").strip().lower()
+V2RUN_RULE_MATCH = _rule_match("V2RUN_RULE_MATCH", "v2run")
 
 # Extra rules that should carry the Happ ``routing`` header too, picked by their FULL name
 # (comma-separated, case-insensitive), e.g. a generic "Xray" rule serving every Xray-based
@@ -93,8 +117,8 @@ CREATE_MISSING_RULES = _as_bool(os.getenv("CREATE_MISSING_RULES"), default=True)
 # responseType for AUTO-CREATED rules only. The responseType of a rule that already
 # exists is never changed — whatever you set in the panel stays.
 #
-# Empty (the default) means "inherit": the type is copied from the panel's catch-all
-# rule, i.e. the format these clients are already being served today. Creating the rule
+# Empty (the default) means "inherit": the type is copied from the rule that serves the
+# client today (usually the catch-all), i.e. the format it already gets. Creating the rule
 # then changes nothing except adding the routing header. Set explicitly to override.
 HAPP_RESPONSE_TYPE = os.getenv("HAPP_RESPONSE_TYPE", "").strip()
 INCY_RESPONSE_TYPE = os.getenv("INCY_RESPONSE_TYPE", "").strip()
@@ -115,8 +139,8 @@ GEO_MIRROR_ENABLED = _as_bool(os.getenv("GEO_MIRROR_ENABLED"), default=False)
 
 # Public URLs handed to clients (written into the template). If empty, the value from
 # template.json is kept (GitHub) — so the default config keeps working where GitHub is reachable.
-GEOIP_URL = os.getenv("GEOIP_URL", "").strip()
-GEOSITE_URL = os.getenv("GEOSITE_URL", "").strip()
+GEOIP_URL = _public_url("GEOIP_URL")
+GEOSITE_URL = _public_url("GEOSITE_URL")
 
 # Upstream the server pulls the databases from. Swap to a mirror if GitHub is ever
 # unreachable from the server too.

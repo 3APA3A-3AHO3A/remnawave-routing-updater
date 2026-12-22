@@ -6,6 +6,7 @@ rule, since DoDo may retry a subscription with the User-Agent ``Happ/DoDoApp-com
 """
 
 import base64
+import copy
 import json
 
 from routing_updater import core, rules, templating
@@ -152,3 +153,40 @@ def test_disabled_dodo_leaves_its_rule_alone():
 def test_insert_rule_before_keyword_or_catch_all_whichever_comes_first():
     rule_list = [{"name": "A", "conditions": [1]}, fallback(), {"name": "Happ", "conditions": [1]}]
     assert rules.insert_rule(rule_list, {"name": "DoDo"}, before_keyword="happ") == 1
+
+
+def test_created_rule_inherits_from_the_rule_that_serves_the_client():
+    generic = rule("Xray", "app", [("routing", "happ://x"), ("support-url", "S")])
+    generic["conditions"][0]["caseSensitive"] = False
+    generic["responseModifications"].update(
+        excludeHostsByTags=["TAG"], subscriptionTemplate="T", disableHwidCheck=True
+    )
+    before = copy.deepcopy(generic)
+    data = panel(generic, fallback("BLOCK"))
+
+    run(data)
+
+    created, kept, _ = data["responseRules"]["rules"]
+    assert created["name"] == "DoDo"  # above the rule that would otherwise answer first
+    assert created["responseType"] == "XRAY_JSON"
+    assert headers(created) == [("support-url", "S"), ("routing", LINKS["dodo_routing"])]
+    assert created["responseModifications"]["excludeHostsByTags"] == ["TAG"]
+    assert created["responseModifications"]["subscriptionTemplate"] == "T"
+    assert created["responseModifications"]["disableHwidCheck"] is True
+    assert kept == before
+
+
+def test_blocked_client_gets_no_rule_unless_a_type_is_set(caplog):
+    for blocked in ("BLOCK", "STATUS_CODE_404", "STATUS_CODE_451", "SOCKET_DROP", "BROWSER"):
+        data = panel(rule("Happ", "Happ"), fallback(blocked))
+        before = copy.deepcopy(data)
+        assert run(data) == [f"DoDo: answered with {blocked} — skipped"]
+        assert data == before
+    assert any("DODO_RESPONSE_TYPE" in r.getMessage() for r in caplog.records)
+
+    data = panel(fallback("BLOCK"))
+    data["responseRules"]["rules"][0]["responseModifications"] = {"respondWithRemarks": ["no"]}
+    run(data, dodo_response_type="XRAY_JSON")
+    created = data["responseRules"]["rules"][0]
+    assert created["responseType"] == "XRAY_JSON"
+    assert list(created["responseModifications"]) == ["headers"]

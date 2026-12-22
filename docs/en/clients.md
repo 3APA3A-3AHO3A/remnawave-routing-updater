@@ -37,8 +37,8 @@ Set `AUTOROUTING_URL` to your served `routing.json` (see [Web server](reverse-pr
 
 ## What the updater will and will not do to your rules
 
-- Rules are matched **top-down, first hit wins**, and a request matching nothing gets `403`. A created rule is therefore inserted **directly above your catch-all rule** (the conditionless one Remnawave seeds as `Fallback Base64`) — appending it below would make it dead config.
-- A created rule (Happ / INCY / DoDo / v2run) **inherits the catch-all's `responseType`**, so your Happ/INCY/DoDo/v2run users keep receiving exactly the subscription format they receive today; the only change is the added header. Override with `HAPP_RESPONSE_TYPE` / `INCY_RESPONSE_TYPE` / `DODO_RESPONSE_TYPE` / `V2RUN_RESPONSE_TYPE`, or set `CREATE_MISSING_RULES=false` to get a warning instead of a new rule.
+- Rules are matched **top-down, first hit wins**, and a request matching nothing gets `403`. A created rule is therefore inserted **directly above the rule that answers this client today**. Usually that is the catch-all (the conditionless one Remnawave seeds as `Fallback Base64`): below it the new rule would be dead config.
+- A created rule (Happ / INCY / DoDo / v2run) **inherits that rule's `responseType` and `responseModifications`** (excluded hosts, template, HWID check, encryption, headers), so your Happ/INCY/DoDo/v2run users keep receiving the subscription they receive today; only the routing headers change. If the client is currently answered by a rule that returns no subscription (`BLOCK`, `STATUS_CODE_404`, `BROWSER` and the like), no rule is created and the log has a warning. Only `user-agent` conditions are taken into account. Override with `HAPP_RESPONSE_TYPE` / `INCY_RESPONSE_TYPE` / `DODO_RESPONSE_TYPE` / `V2RUN_RESPONSE_TYPE`, or set `CREATE_MISSING_RULES=false` to get a warning instead of a new rule.
 - Rules that already exist keep their own `responseType`, `conditions`, `enabled` flag, position, and every header the updater does not manage (`support-email`, `announce-url`, …).
 - Nothing is ever deleted, disabled or reordered, and nothing outside `responseRules` is written.
 

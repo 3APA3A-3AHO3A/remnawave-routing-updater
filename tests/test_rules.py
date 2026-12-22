@@ -1,5 +1,7 @@
 """Unit tests for the pure rule logic. No network, no files — just data in, data out."""
 
+import pytest
+
 from routing_updater import rules
 
 
@@ -252,11 +254,28 @@ def test_insert_rule_appends_when_there_is_no_catch_all():
     assert rules.insert_rule(rule_list, {"name": "Happ"}) == 1
 
 
-def test_fallback_response_type_is_read_from_the_catch_all():
-    assert rules.fallback_response_type(_stock_config()) == "XRAY_BASE64"
+def _ua(operator, value, sensitive=False, header="user-agent"):
+    return {"headerName": header, "operator": operator, "value": value, "caseSensitive": sensitive}
 
-    custom = _stock_config()
-    custom[1]["responseType"] = "XRAY_JSON"
-    assert rules.fallback_response_type(custom) == "XRAY_JSON"
 
-    assert rules.fallback_response_type([]) == "XRAY_BASE64"  # documented default
+@pytest.mark.parametrize(
+    "conditions, combine, hit",
+    [
+        ([_ua("CONTAINS", "dodo")], "AND", True),
+        ([_ua("CONTAINS", "dodo", True)], "AND", False),
+        ([_ua("REGEX", "^(DoDoApp|Happ)/")], "AND", True),
+        ([_ua("REGEX", "(")], "AND", False),
+        ([_ua("NOT_REGEX", "^Happ/")], "AND", True),
+        ([_ua("STARTS_WITH", "dodoapp/")], "AND", True),
+        ([_ua("ENDS_WITH", "/1.0")], "AND", True),
+        ([_ua("EQUALS", "dodoapp")], "AND", False),
+        ([_ua("NOT_CONTAINS", "dodo")], "AND", False),
+        ([_ua("CONTAINS", "dodo"), _ua("CONTAINS", "x", header="accept")], "AND", False),
+        ([_ua("CONTAINS", "dodo"), _ua("CONTAINS", "x", header="accept")], "OR", True),
+    ],
+)
+def test_find_serving_rule_evaluates_user_agent_conditions(conditions, combine, hit):
+    first = {"name": "A", "enabled": True, "operator": combine, "conditions": conditions}
+    last = {"name": "Fallback", "enabled": True, "conditions": []}
+    assert rules.find_serving_rule([first, last], "DoDoApp/1.0") is (first if hit else last)
+    assert rules.find_serving_rule([{**first, "enabled": False}], "DoDoApp/1.0") is None

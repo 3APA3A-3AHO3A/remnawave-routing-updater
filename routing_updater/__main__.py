@@ -54,7 +54,7 @@ def main():
 
     if ENABLE_INCY and not AUTOROUTING_ENABLED:
         logger.warning(
-            "AUTOROUTING_URL not set (empty or still example.com) — the autorouting "
+            "AUTOROUTING_URL not set (empty or still a placeholder) — the autorouting "
             "header is skipped; INCY will run on the routing header only. "
             "Set a real link in .env to enable autorouting."
         )
@@ -76,6 +76,13 @@ def main():
             "GEO_MIRROR_ENABLED is on but GEOIP_URL/GEOSITE_URL are empty — "
             "clients will still be told to download from the template's default URLs. "
             "Set both to your own domain so clients use the mirror."
+        )
+
+    if not GEO_MIRROR_ENABLED and (GEOIP_URL or GEOSITE_URL):
+        logger.warning(
+            "GEOIP_URL/GEOSITE_URL are set but GEO_MIRROR_ENABLED is off — clients will "
+            "download the databases from these URLs, and this service does not put the files "
+            "there. Enable the mirror, or clear both URLs unless you host the files yourself."
         )
 
     if STAMP_MODE == "on_geo_change" and not GEO_MIRROR_ENABLED:

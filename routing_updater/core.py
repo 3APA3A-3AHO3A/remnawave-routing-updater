@@ -55,6 +55,7 @@ def _sync_client_rules(
     response_type,
     create_missing,
     before_keyword=None,
+    probe_user_agent=None,
 ):
     """Write ``kv_pairs`` into every rule named like ``keyword``; create one if none exist.
 
@@ -79,14 +80,36 @@ def _sync_client_rules(
         )
         return f"{rule_name}: no rule found — skipped"
 
+    # The rule that answers this client today. Taking over its type and modifications means
+    # that creating the rule changes nothing for the client but the routing headers.
+    serving = rules.find_serving_rule(existing or [], probe_user_agent or f"{user_agent}/1.0")
+    if not response_type and serving:
+        current_type = serving.get("responseType")
+        if current_type and current_type not in rules.SUBSCRIPTION_TYPES:
+            logger.warning(
+                f"{rule_name} is answered by the rule '{serving.get('name')}' "
+                f"({current_type}), which returns no subscription — a rule for {rule_name} was "
+                f"not created, so that it stays that way. To let {rule_name} in, add a rule in "
+                f"the panel or set {rule_name.upper()}_RESPONSE_TYPE."
+            )
+            return f"{rule_name}: answered with {current_type} — skipped"
+
     rule_list = rules.ensure_rules_config(data)
-    # An empty response_type means "keep serving what this client already gets" — we read
-    # it off the catch-all rule so creating the rule changes nothing but the header.
-    effective_type = response_type or rules.fallback_response_type(rule_list)
+    effective_type = (
+        response_type
+        or (serving or {}).get("responseType")
+        or rules.DEFAULT_RESPONSE_TYPE
+    )
+    # Modifications of a rule that refuses the client are not a subscription setup to copy.
+    refuses = not serving or serving.get("responseType") not in rules.SUBSCRIPTION_TYPES
+    inherit = None if refuses else serving
     position = rules.insert_rule(
         rule_list,
-        rules.build_client_rule(rule_name, user_agent, kv_pairs, effective_type),
+        rules.build_client_rule(
+            rule_name, user_agent, kv_pairs, effective_type, inherit_from=inherit
+        ),
         before_keyword=before_keyword,
+        before_rule=serving,
     )
     return (
         f"{rule_name}: no rule found — created at position {position + 1} "
@@ -193,6 +216,7 @@ def apply_changes(
                 keyword=incy_match,
                 rule_name="Incy",
                 user_agent="Incy",
+                probe_user_agent="INCY/1.0",
                 kv_pairs=kv_pairs,
                 remove_keys=remove_keys,
                 response_type=incy_response_type,

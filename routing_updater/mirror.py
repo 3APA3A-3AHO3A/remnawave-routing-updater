@@ -78,17 +78,41 @@ def _verify(name, url, content, dest, required, timeout):
             )
 
 
+def _sha256_file(path):
+    """Hex digest of a file, or None if it cannot be read."""
+    try:
+        with open(path, "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    except OSError:
+        return None
+
+
+def _read_text(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read().strip()
+    except (OSError, ValueError):
+        return ""
+
+
+def _write_text(path, text):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
 def _fetch_one(name, url, geo_dir, timeout, required=None):
     """Download one file if it changed upstream. Returns True if it was updated."""
     dest = os.path.join(geo_dir, name)
     etag_path = dest + ".etag"
+    etag_sha_path = etag_path + ".sha256"  # hash of the file this ETag was given for
 
+    # The ETag is sent only while the file it belongs to is still in place: with a deleted
+    # or damaged file a 304 would keep it that way until the next upstream release.
+    current = _sha256_file(dest)
     headers = {}
-    if os.path.exists(etag_path):
-        with open(etag_path, encoding="utf-8") as f:
-            etag = f.read().strip()
-        if etag:
-            headers["If-None-Match"] = etag
+    etag = _read_text(etag_path)
+    if etag and current and _read_text(etag_sha_path) == current:
+        headers["If-None-Match"] = etag
 
     resp = requests.get(url, headers=headers, timeout=timeout)
     if resp.status_code == 304:
@@ -100,15 +124,21 @@ def _fetch_one(name, url, geo_dir, timeout, required=None):
     # ETag must not be stored either (or the next cycle would get 304 and keep it).
     _verify(name, url, resp.content, dest, required, timeout)
 
-    tmp = dest + ".tmp"
-    with open(tmp, "wb") as f:
-        f.write(resp.content)
-    os.replace(tmp, dest)  # atomic: the proxy never sees a partial file
+    new = hashlib.sha256(resp.content).hexdigest()
+    if new != current:
+        tmp = dest + ".tmp"
+        with open(tmp, "wb") as f:
+            f.write(resp.content)
+        os.replace(tmp, dest)  # atomic: the proxy never sees a partial file
 
     new_etag = resp.headers.get("ETag")
     if new_etag:
-        with open(etag_path, "w", encoding="utf-8") as f:
-            f.write(new_etag)
+        _write_text(etag_path, new_etag)
+        _write_text(etag_sha_path, new)
+
+    if new == current:
+        logger.info(f"{name}: unchanged (same content)")
+        return False
 
     logger.info(f"{name}: updated ({len(resp.content)} bytes)")
     return True

@@ -8,10 +8,25 @@ Everything the updater writes lives inside ``responseRules``. That container has
 same shape on panel 2.x and 3.x, which is what makes the updater version-agnostic.
 """
 
+import copy
+import re
+
 from .logger import logger
 
 # The only config version the panel accepts today (RESPONSE_RULES_CONFIG_VERSION).
 RESPONSE_RULES_VERSION = "1"
+
+# Used for a created rule when no existing rule answers the client.
+DEFAULT_RESPONSE_TYPE = "XRAY_BASE64"
+
+# Types that return a subscription. The others (BROWSER, BLOCK, STATUS_CODE_*, SOCKET_DROP)
+# answer with a page, an error or nothing, so a client rule must never inherit them.
+SUBSCRIPTION_TYPES = frozenset(
+    {"XRAY_JSON", "XRAY_BASE64", "MIHOMO", "STASH", "CLASH", "SINGBOX"}
+)
+
+# Headers that carry another client's routing link and are never inherited.
+ROUTING_HEADERS = ("routing", "autorouting")
 
 
 def rule_matches(rule, keyword):
@@ -151,28 +166,56 @@ def is_catch_all(rule):
     return not rule.get("conditions")
 
 
-def find_catch_all(rule_list):
-    """Return the first enabled catch-all rule, or None."""
+def _condition_holds(condition, user_agent):
+    """Evaluate one ``user-agent`` condition the way the panel does.
+
+    Conditions on other headers cannot be checked from here and count as not matching.
+    """
+    if not isinstance(condition, dict):
+        return False
+    if (condition.get("headerName") or "").lower() != "user-agent":
+        return False
+    operator = condition.get("operator") or ""
+    value = condition.get("value") or ""
+    sensitive = condition.get("caseSensitive", True)
+    negate = operator.startswith("NOT_")
+    operator = operator.removeprefix("NOT_")
+
+    if operator == "REGEX":
+        try:
+            hit = re.search(value, user_agent, 0 if sensitive else re.IGNORECASE) is not None
+        except re.error:
+            return False
+    else:
+        if not sensitive:
+            value, user_agent = value.lower(), user_agent.lower()
+        if operator == "EQUALS":
+            hit = user_agent == value
+        elif operator == "CONTAINS":
+            hit = value in user_agent
+        elif operator == "STARTS_WITH":
+            hit = user_agent.startswith(value)
+        elif operator == "ENDS_WITH":
+            hit = user_agent.endswith(value)
+        else:
+            return False
+    return hit != negate
+
+
+def find_serving_rule(rule_list, user_agent):
+    """Return the first enabled rule that answers ``user_agent`` today, or None."""
     for rule in rule_list:
-        if isinstance(rule, dict) and rule.get("enabled", True) and is_catch_all(rule):
+        if not isinstance(rule, dict) or not rule.get("enabled", True):
+            continue
+        if is_catch_all(rule):
+            return rule
+        combine = any if rule.get("operator") == "OR" else all
+        if combine(_condition_holds(c, user_agent) for c in rule["conditions"]):
             return rule
     return None
 
 
-def fallback_response_type(rule_list, default="XRAY_BASE64"):
-    """The responseType a client currently gets when no specific rule matches it.
-
-    Creating our rule with this exact type is what makes auto-creation behaviour-neutral:
-    the client keeps receiving the same subscription format it received yesterday, and the
-    only thing that changes is the added ``routing`` header.
-    """
-    catch_all = find_catch_all(rule_list)
-    if catch_all and catch_all.get("responseType"):
-        return catch_all["responseType"]
-    return default
-
-
-def insert_rule(rule_list, new_rule, before_keyword=None):
+def insert_rule(rule_list, new_rule, before_keyword=None, before_rule=None):
     """Insert ``new_rule`` where it will actually be evaluated. Returns its index.
 
     Rules are matched top-down and the first hit wins, so a rule appended *after* the
@@ -181,27 +224,43 @@ def insert_rule(rule_list, new_rule, before_keyword=None):
 
     ``before_keyword`` additionally puts the rule above the first rule whose name contains
     it — for a client whose User-Agent another client's rule would also catch (DoDo's
-    "Happ/DoDoApp-compat" retry matches a ``Happ`` rule).
+    "Happ/DoDoApp-compat" retry matches a ``Happ`` rule). ``before_rule`` is the rule that
+    answers the client today: below it the new one would never be reached.
     """
     for index, rule in enumerate(rule_list):
         if not isinstance(rule, dict):
             continue
         if (rule.get("enabled", True) and is_catch_all(rule)) or (
             before_keyword and rule_matches(rule, before_keyword)
-        ):
+        ) or rule is before_rule:
             rule_list.insert(index, new_rule)
             return index
     rule_list.append(new_rule)
     return len(rule_list) - 1
 
 
-def build_client_rule(name, user_agent_value, headers, response_type):
+def build_client_rule(name, user_agent_value, headers, response_type, inherit_from=None):
     """Build a default response rule matching a client by its user-agent.
 
     ``headers`` is a list of ``(key, value)`` pairs; pairs with a falsy value are
     skipped, so an unconfigured ``autorouting`` link yields no header at all rather
     than an empty one.
+
+    ``inherit_from`` is the rule that answers the client today: its modifications (excluded
+    hosts, template, HWID check, encryption, headers) are copied, so that the client keeps
+    getting the same subscription and only the routing headers are new.
     """
+    source = inherit_from.get("responseModifications") if inherit_from else None
+    modifications = copy.deepcopy(source) if isinstance(source, dict) else {}
+    if inherit_from and inherit_from.get("responseType") != response_type:
+        modifications.pop("subscriptionTemplate", None)  # a template belongs to its type
+    inherited = modifications.get("headers")
+    modifications["headers"] = [
+        header
+        for header in (inherited if isinstance(inherited, list) else [])
+        if str(header.get("key", "")).lower() not in ROUTING_HEADERS
+    ] + [{"key": key, "value": value} for key, value in headers if value]
+
     return {
         "name": name,
         "enabled": True,
@@ -215,7 +274,5 @@ def build_client_rule(name, user_agent_value, headers, response_type):
             }
         ],
         "responseType": response_type,
-        "responseModifications": {
-            "headers": [{"key": key, "value": value} for key, value in headers if value]
-        },
+        "responseModifications": modifications,
     }
