@@ -492,7 +492,6 @@ http:
 **Запуск / API**
 - **`CRITICAL ERROR: API_TOKEN is not set`** — не заполнен `API_TOKEN` в `.env`.
 - **`CRITICAL ERROR: ENABLE_HAPP, ENABLE_INCY, ENABLE_DODO and ENABLE_V2RUN are all disabled`** — включите хотя бы одного клиента.
-- **`ENABLE_FIXERRORVPN / FIXERRORVPN_RULE_MATCH are no longer supported`** — поддержка приложения FixErrorVPN убрана в 2.6.0. Удалите эти строки из `.env`, а правила FixErrorVPN в панели — если ими больше ничего не пользуется. Скрипт их больше не трогает.
 - **`AUTOROUTING_URL check: ... returned HTTP 404`** — reverse proxy не отдаёт `routing.json`. Сверьте блок `location` с томом, в который пишет этот контейнер; URL в `.env` должен в точности совпадать с публичным, включая `https://`.
 - **`AUTOROUTING_URL check: ... serves a different/older file`** — прокси смотрит не в ту директорию, в которую пишет контейнер. Проверьте маппинг томов с обеих сторон.
 - **В логе успех, но клиенты Happ/INCY/v2run не получают профиль роутинга** — откройте *Настройки подписки → Правила ответов* и проверьте порядок правил. Правила проверяются сверху вниз, срабатывает первое совпавшее, поэтому правило, стоящее ниже безусловного `Fallback Base64`, не сработает никогда. Поднимите его выше.

@@ -493,7 +493,6 @@ Match `entryPoints`/`certResolver` to your `traefik.yml`. *Recreate:* `docker co
 **Startup / API**
 - **`CRITICAL ERROR: API_TOKEN is not set`** — `API_TOKEN` is empty in `.env`.
 - **`CRITICAL ERROR: ENABLE_HAPP, ENABLE_INCY, ENABLE_DODO and ENABLE_V2RUN are all disabled`** — enable at least one client.
-- **`ENABLE_FIXERRORVPN / FIXERRORVPN_RULE_MATCH are no longer supported`** — FixErrorVPN app support was removed in 2.6.0. Drop these lines from `.env`, and delete the FixErrorVPN rules in the panel if nothing uses them any more. The script no longer touches them.
 - **`AUTOROUTING_URL check: ... returned HTTP 404`** — the reverse proxy is not serving `routing.json`. Compare the `location` block against the volume this container writes to; the URL in `.env` must match the public one exactly, including `https://`.
 - **`AUTOROUTING_URL check: ... serves a different/older file`** — the proxy points at a different directory than the one the container writes to. Check the volume mapping on both sides.
 - **The log says success, but Happ/INCY/DoDo/v2run users get no routing profile** — open *Subscription Settings → Response Rules* and check the rule order. Rules are matched top-down and the first hit wins, so a rule sitting below the conditionless `Fallback Base64` rule never fires. Move it above.
