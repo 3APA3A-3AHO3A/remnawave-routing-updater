@@ -64,3 +64,33 @@ def test_output_is_replaced_atomically(tmp_path, monkeypatch):
     assert json.loads(target.read_text()) == {"a": 1}
     assert templating.save_output({"a": object()}) is False  # fails half way
     assert json.loads(target.read_text()) == {"a": 1}
+
+
+@pytest.mark.parametrize(
+    "seconds, hours",
+    [(21600, 6), (3600, 1), (3601, 2), (600, 1), (0, 1), (10**9, 8760)],
+)
+def test_geo_update_hours(seconds, hours):
+    assert config.geo_update_hours(seconds) == hours
+
+
+MIRROR = {
+    "GEO_MIRROR_ENABLED": "true",
+    "GEOIP_URL": "https://cdn.example.org/geoip.dat",
+    "GEOSITE_URL": "https://cdn.example.org/geosite.dat",
+    "UPDATE_INTERVAL_SECONDS": "43200",
+}
+
+
+@pytest.mark.parametrize(
+    "override, hours",
+    [
+        ({}, 12),
+        ({"GEO_MIRROR_ENABLED": "false"}, None),
+        ({"GEOIP_URL": ""}, None),
+        ({"GEOSITE_URL": ""}, None),
+        ({"INCY_GEO_AUTO_UPDATE": "false"}, None),
+    ],
+)
+def test_incy_geo_interval_follows_the_update_interval_with_the_mirror(load, override, hours):
+    assert load(**{**MIRROR, **override}).INCY_GEO_UPDATE_HOURS == hours

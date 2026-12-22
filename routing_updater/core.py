@@ -31,6 +31,7 @@ from .config import (
     HAPP_EXTRA_RULES,
     HAPP_RESPONSE_TYPE,
     HAPP_RULE_MATCH,
+    INCY_GEO_UPDATE_HOURS,
     INCY_RESPONSE_TYPE,
     INCY_RULE_MATCH,
     PANEL_VERSION,
@@ -156,6 +157,7 @@ def apply_changes(
     enable_dodo=False,
     enable_v2run=False,
     incy_autorouting=True,
+    incy_geo_update_hours=None,
     happ_response_type=HAPP_RESPONSE_TYPE,
     incy_response_type=INCY_RESPONSE_TYPE,
     v2run_response_type=V2RUN_RESPONSE_TYPE,
@@ -185,6 +187,9 @@ def apply_changes(
     ``routing.json`` URL, or a ``dodo://`` link without one). A missing DoDo rule is
     created above the Happ rule, not just above the catch-all: DoDo may retry with the
     User-Agent ``Happ/DoDoApp-compat``.
+
+    ``incy_geo_update_hours`` goes into INCY's ``routing-geo-update-interval`` header.
+    ``None`` leaves that header alone, so a value set by hand in the panel stays.
 
     ``happ_extra_rules`` are full rule names (e.g. a generic ``Xray`` rule) that get the
     same Happ ``routing`` header. They are updated only, never created, and they do not
@@ -231,6 +236,8 @@ def apply_changes(
     if enable_incy:
         autorouting_link = links.get("incy_autorouting") if incy_autorouting else None
         kv_pairs, remove_keys = _autorouting_headers(links["incy_routing"], autorouting_link)
+        if incy_geo_update_hours is not None:
+            kv_pairs.append(("routing-geo-update-interval", str(incy_geo_update_hours)))
 
         note = "" if autorouting_link else " (routing only, autorouting skipped)"
         summary.append(
@@ -474,6 +481,7 @@ def update_routing(client):
                 enable_dodo=ENABLE_DODO,
                 enable_v2run=ENABLE_V2RUN,
                 incy_autorouting=AUTOROUTING_ENABLED,
+                incy_geo_update_hours=INCY_GEO_UPDATE_HOURS,
             )
             extra = legacy_happ_cleanup(data, major)
 

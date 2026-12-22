@@ -125,6 +125,26 @@ def test_unchanged_db_and_panel_up_to_date_sends_nothing(monkeypatch):
     assert saved["applied"] is True
 
 
+def test_unchanged_db_adds_the_incy_geo_interval_once(monkeypatch):
+    on_change_cycle(monkeypatch, {})
+    monkeypatch.setattr(core, "ENABLE_HAPP", False)
+    monkeypatch.setattr(core, "ENABLE_DODO", False)
+    monkeypatch.setattr(core, "ENABLE_INCY", True)
+    monkeypatch.setattr(core, "INCY_GEO_UPDATE_HOURS", 6)
+    link = expected_links()["incy_routing"]
+    client = Client(panel(rule("Incy", [("routing", link)])))
+
+    core.update_routing(client)
+    assert headers(client.patched, "Incy") == {
+        "routing": link,
+        "routing-geo-update-interval": "6",
+    }
+
+    again = Client(client.patched)
+    core.update_routing(again)
+    assert again.patched is None
+
+
 def test_unchanged_db_restores_a_header_removed_by_hand(monkeypatch):
     saved = {}
     on_change_cycle(monkeypatch, saved)

@@ -2,7 +2,7 @@
 
 A small Docker service for the [Remnawave](https://github.com/remnawave) panel. It keeps routing rules and geo databases (`geoip`, `geosite`) fresh in the Happ, INCY, DoDo and v2run apps.
 
-It works through the official panel API. It changes only the `routing` and `autorouting` headers in response rules and never deletes anything.
+It works through the official panel API. It changes only the routing headers in response rules (`routing`, plus `autorouting` and `routing-geo-update-interval` for INCY) and never deletes anything.
 
 **Where to start:**
 

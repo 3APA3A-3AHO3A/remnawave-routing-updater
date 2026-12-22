@@ -142,6 +142,26 @@ GEO_MIRROR_ENABLED = _as_bool(os.getenv("GEO_MIRROR_ENABLED"), default=False)
 GEOIP_URL = _public_url("GEOIP_URL")
 GEOSITE_URL = _public_url("GEOSITE_URL")
 
+# INCY can check the databases on a schedule of its own: the ``routing-geo-update-interval``
+# header, whole hours (0-8760). With it the app also retries a failed download by itself.
+# The value follows UPDATE_INTERVAL_SECONDS, so clients check as often as this service does.
+# Written only when clients take the databases from this mirror: the app skips an unchanged
+# file by its ``.sha256`` sidecar, which the mirror publishes and GitHub does not — without
+# it every check could download the full databases again.
+INCY_GEO_AUTO_UPDATE = _as_bool(os.getenv("INCY_GEO_AUTO_UPDATE"), default=True)
+
+
+def geo_update_hours(seconds):
+    """Seconds as whole hours for INCY: rounded up, within 1-8760 (0 would mean "off")."""
+    return min(max(-(-seconds // 3600), 1), 8760)
+
+
+INCY_GEO_UPDATE_HOURS = (
+    geo_update_hours(UPDATE_INTERVAL)
+    if INCY_GEO_AUTO_UPDATE and GEO_MIRROR_ENABLED and GEOIP_URL and GEOSITE_URL
+    else None
+)
+
 # Upstream the server pulls the databases from. Swap to a mirror if GitHub is ever
 # unreachable from the server too.
 GEOIP_SOURCE_URL = os.getenv(

@@ -25,7 +25,7 @@ A small Docker service for the [Remnawave](https://github.com/remnawave) panel. 
 ## Features
 
 - **Uses the official panel API** with a token; no database access needed.
-- **Changes only the `routing` and `autorouting` headers** in response rules. If an app has no rule, it creates one. It never deletes, disables or reorders anything. [Details](docs/en/clients.md)
+- **Changes only the routing headers** (`routing`, plus `autorouting` and `routing-geo-update-interval` for INCY) in response rules. If an app has no rule, it creates one. It never deletes, disables or reorders anything. [Details](docs/en/clients.md)
 - **Remnawave 2.x and 3.x** with the same image.
 - **One template for every app:** the service converts it to each app's format.
 - **Your own geo database mirror** (optional): apps download from your domain instead of GitHub. [How to enable](docs/en/geo-databases.md)

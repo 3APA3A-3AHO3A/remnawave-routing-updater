@@ -35,6 +35,12 @@ If another rule needs the Happ routing too — e.g. a generic `Xray` rule for ev
 
 Set `AUTOROUTING_URL` to your served `routing.json` (see [Web server](reverse-proxy.md)). It is optional: leave it unset and INCY runs on the `routing` header alone — the `autorouting` header is not written at all rather than pointing clients at a placeholder, and a stale one left on an existing rule is removed. On the first cycle the service fetches that URL and logs whether your reverse proxy actually serves the file it just wrote.
 
+## INCY scheduled database updates
+
+With the [database mirror](geo-databases.md) on and both `GEOIP_URL` and `GEOSITE_URL` set, the INCY rule gets the [`routing-geo-update-interval`](https://docs.incy.cc/en/routing/) header: the app checks the databases at this interval on its own and retries a failed download. The value comes from `UPDATE_INTERVAL_SECONDS`, rounded up to whole hours (`21600` → `6`). An interval the user picked in the app takes precedence.
+
+INCY skips an unchanged file by its `.sha256`, so your web server must serve `geoip.dat.sha256` / `geosite.dat.sha256` too ([Web server](reverse-proxy.md)). Without the mirror the header is not written: GitHub has no such files, and every check could download the full databases. With `INCY_GEO_AUTO_UPDATE=false` the updater leaves this header alone. A header written earlier does not go away by itself: after turning off the mirror or this setting, remove it from the INCY rule in the panel.
+
 ## What the updater will and will not do to your rules
 
 - Rules are matched **top-down, first hit wins**, and a request matching nothing gets `403`. A created rule is therefore inserted **directly above the rule that answers this client today**. Usually that is the catch-all (the conditionless one Remnawave seeds as `Fallback Base64`): below it the new rule would be dead config.
