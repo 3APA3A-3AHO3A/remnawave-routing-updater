@@ -181,36 +181,43 @@ def _condition_holds(condition, user_agent):
     negate = operator.startswith("NOT_")
     operator = operator.removeprefix("NOT_")
 
+    if not sensitive:  # the panel lowercases both sides, a regex pattern included
+        value, user_agent = value.lower(), user_agent.lower()
     if operator == "REGEX":
         try:
-            hit = re.search(value, user_agent, 0 if sensitive else re.IGNORECASE) is not None
+            hit = re.search(value, user_agent) is not None
         except re.error:
             return False
+    elif operator == "EQUALS":
+        hit = user_agent == value
+    elif operator == "CONTAINS":
+        hit = value in user_agent
+    elif operator == "STARTS_WITH":
+        hit = user_agent.startswith(value)
+    elif operator == "ENDS_WITH":
+        hit = user_agent.endswith(value)
     else:
-        if not sensitive:
-            value, user_agent = value.lower(), user_agent.lower()
-        if operator == "EQUALS":
-            hit = user_agent == value
-        elif operator == "CONTAINS":
-            hit = value in user_agent
-        elif operator == "STARTS_WITH":
-            hit = user_agent.startswith(value)
-        elif operator == "ENDS_WITH":
-            hit = user_agent.endswith(value)
-        else:
-            return False
+        return False
     return hit != negate
 
 
-def find_serving_rule(rule_list, user_agent):
-    """Return the first enabled rule that answers ``user_agent`` today, or None."""
+def find_serving_rule(rule_list, user_agents):
+    """Return the first enabled rule that answers the client in general, or None.
+
+    ``user_agents`` are samples of different versions and platforms of one client; the rule
+    has to match all of them. A rule for some versions only ("old Happ: please update") is
+    passed over: a created rule goes below it, so it keeps working and is not copied.
+    """
     for rule in rule_list:
         if not isinstance(rule, dict) or not rule.get("enabled", True):
             continue
         if is_catch_all(rule):
             return rule
         combine = any if rule.get("operator") == "OR" else all
-        if combine(_condition_holds(c, user_agent) for c in rule["conditions"]):
+        if all(
+            combine(_condition_holds(c, user_agent) for c in rule["conditions"])
+            for user_agent in user_agents
+        ):
             return rule
     return None
 

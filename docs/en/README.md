@@ -25,7 +25,7 @@ It works through the official panel API. It changes only the `routing` and `auto
 - **DoDo (Android, iOS, macOS, Windows)** gets the same routing as Happ: a link to the served `routing.json`.
 - **v2run (iOS, successor of v2rayTUN)** gets the same routing converted to its own profile format: the same rules, DNS and geo databases.
 - The routing link goes into the matching **Response Rule** and nowhere else. Custom response headers and any other header on the rule are never touched.
-- Missing rule? For Happ, INCY, DoDo and v2run it is **auto-created**, directly above your catch-all rule, so manual panel setup is optional.
+- Missing rule? For Happ, INCY, DoDo and v2run it is **auto-created**, directly above the rule that answers the client today (usually the catch-all), so manual panel setup is optional.
 - Generates the `routing.json` used by the `autorouting` feature of INCY, and checks on startup that your reverse proxy actually serves it.
 
 **Geo databases (`geoip` / `geosite`)**

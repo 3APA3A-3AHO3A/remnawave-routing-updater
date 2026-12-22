@@ -264,6 +264,8 @@ def _ua(operator, value, sensitive=False, header="user-agent"):
         ([_ua("CONTAINS", "dodo")], "AND", True),
         ([_ua("CONTAINS", "dodo", True)], "AND", False),
         ([_ua("REGEX", "^(DoDoApp|Happ)/")], "AND", True),
+        ([_ua("REGEX", r"^\S+/\d")], "AND", False),  # lowercased by the panel: \s
+        ([_ua("REGEX", r"^\S+/\d", True)], "AND", True),
         ([_ua("REGEX", "(")], "AND", False),
         ([_ua("NOT_REGEX", "^Happ/")], "AND", True),
         ([_ua("STARTS_WITH", "dodoapp/")], "AND", True),
@@ -277,5 +279,5 @@ def _ua(operator, value, sensitive=False, header="user-agent"):
 def test_find_serving_rule_evaluates_user_agent_conditions(conditions, combine, hit):
     first = {"name": "A", "enabled": True, "operator": combine, "conditions": conditions}
     last = {"name": "Fallback", "enabled": True, "conditions": []}
-    assert rules.find_serving_rule([first, last], "DoDoApp/1.0") is (first if hit else last)
-    assert rules.find_serving_rule([{**first, "enabled": False}], "DoDoApp/1.0") is None
+    assert rules.find_serving_rule([first, last], ["DoDoApp/1.0"]) is (first if hit else last)
+    assert rules.find_serving_rule([{**first, "enabled": False}], ["DoDoApp/1.0"]) is None

@@ -9,6 +9,8 @@ import base64
 import copy
 import json
 
+import pytest
+
 from routing_updater import core, rules, templating
 
 UUID = "0f2b0b3e-0000-4000-8000-000000000000"
@@ -190,3 +192,27 @@ def test_blocked_client_gets_no_rule_unless_a_type_is_set(caplog):
     created = data["responseRules"]["rules"][0]
     assert created["responseType"] == "XRAY_JSON"
     assert list(created["responseModifications"]) == ["headers"]
+
+
+@pytest.mark.parametrize("kind", ["BLOCK", "XRAY_BASE64"])
+def test_rule_for_some_versions_stays_above_and_is_not_copied(kind):
+    old = rule("Outdated", r"^Happ/[1-4]\.", response_type=kind)
+    old["conditions"][0].update(operator="REGEX", caseSensitive=True)
+    old["responseModifications"] = {"respondWithRemarks": ["Update the app"]}
+    data = panel(old, fallback("XRAY_JSON"))
+
+    run(data, enable_happ=True, enable_dodo=False)
+
+    assert [r["name"] for r in data["responseRules"]["rules"]] == ["Outdated", "Happ", "Fallback"]
+    created = data["responseRules"]["rules"][1]
+    assert created["responseType"] == "XRAY_JSON"
+    assert list(created["responseModifications"]) == ["headers"]
+
+
+def test_client_served_by_no_rule_is_not_let_in():
+    data = panel(rule("Clash", "clash"))
+    before = copy.deepcopy(data)
+    assert run(data) == ["DoDo: not served by any rule — skipped"]
+    assert data == before
+    run(data, dodo_response_type="XRAY_JSON")
+    assert [r["name"] for r in data["responseRules"]["rules"]] == ["Clash", "DoDo"]

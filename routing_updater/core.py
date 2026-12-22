@@ -43,6 +43,15 @@ from .config import (
 from .logger import logger
 from .runtime import interruptible_sleep, shutdown_event
 
+# Old and future versions on different platforms: a rule that answers all of them answers the
+# client in general, not one version of it.
+SAMPLE_USER_AGENTS = {
+    "Happ": ("Happ/1.0.0", "Happ/4.4.1/Android/17891107313301967618", "Happ/99.9.9/ios/1"),
+    "Incy": ("INCY/1.0.0", "INCY/4.4.1/Android", "INCY/99.9.9/ios"),
+    "DoDo": ("DoDoApp", "DoDoApp/1.0.0 (Android 14)", "DoDoApp/99.9.9 (Windows 11)"),
+    "v2run": ("v2run/ios/1.0.0", "v2run/ios/4.4.1", "v2run/ios/99.9.9"),
+}
+
 
 def _sync_client_rules(
     data,
@@ -55,7 +64,7 @@ def _sync_client_rules(
     response_type,
     create_missing,
     before_keyword=None,
-    probe_user_agent=None,
+    sample_user_agents,
 ):
     """Write ``kv_pairs`` into every rule named like ``keyword``; create one if none exist.
 
@@ -82,8 +91,15 @@ def _sync_client_rules(
 
     # The rule that answers this client today. Taking over its type and modifications means
     # that creating the rule changes nothing for the client but the routing headers.
-    serving = rules.find_serving_rule(existing or [], probe_user_agent or f"{user_agent}/1.0")
-    if not response_type and serving:
+    serving = rules.find_serving_rule(existing or [], sample_user_agents)
+    if not response_type and existing:
+        if not serving:
+            logger.warning(
+                f"No response rule answers {rule_name} in general, so the panel refuses it "
+                f"(403) — a rule for {rule_name} was not created. To let {rule_name} in, add a "
+                f"rule in the panel or set {rule_name.upper()}_RESPONSE_TYPE."
+            )
+            return f"{rule_name}: not served by any rule — skipped"
         current_type = serving.get("responseType")
         if current_type and current_type not in rules.SUBSCRIPTION_TYPES:
             logger.warning(
@@ -185,6 +201,7 @@ def apply_changes(
             keyword=happ_match,
             rule_name="Happ",
             user_agent="Happ",
+            sample_user_agents=SAMPLE_USER_AGENTS["Happ"],
             kv_pairs=happ_pairs,
             remove_keys=(),
             response_type=happ_response_type,
@@ -216,7 +233,7 @@ def apply_changes(
                 keyword=incy_match,
                 rule_name="Incy",
                 user_agent="Incy",
-                probe_user_agent="INCY/1.0",
+                sample_user_agents=SAMPLE_USER_AGENTS["Incy"],
                 kv_pairs=kv_pairs,
                 remove_keys=remove_keys,
                 response_type=incy_response_type,
@@ -232,6 +249,7 @@ def apply_changes(
                 keyword=dodo_match,
                 rule_name="DoDo",
                 user_agent="DoDoApp",
+                sample_user_agents=SAMPLE_USER_AGENTS["DoDo"],
                 kv_pairs=[("routing", links["dodo_routing"])],
                 remove_keys=(),
                 response_type=dodo_response_type,
@@ -247,6 +265,7 @@ def apply_changes(
                 keyword=v2run_match,
                 rule_name="v2run",
                 user_agent="v2run",
+                sample_user_agents=SAMPLE_USER_AGENTS["v2run"],
                 kv_pairs=[("routing", links["v2run_routing"])],
                 remove_keys=(),
                 response_type=v2run_response_type,

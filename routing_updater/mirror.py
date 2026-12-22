@@ -133,8 +133,14 @@ def _fetch_one(name, url, geo_dir, timeout, required=None):
 
     new_etag = resp.headers.get("ETag")
     if new_etag:
-        _write_text(etag_path, new_etag)
-        _write_text(etag_sha_path, new)
+        try:
+            _write_text(etag_path, new_etag)
+            _write_text(etag_sha_path, new)
+        except OSError as e:
+            # The new file is already served: the change must still be reported, or clients
+            # would never be told to download it. Without a valid ETag the next cycle
+            # simply downloads the file again.
+            logger.warning(f"{name}: cannot store the ETag ({e})")
 
     if new == current:
         logger.info(f"{name}: unchanged (same content)")

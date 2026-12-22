@@ -193,3 +193,14 @@ def test_same_content_is_not_reported_as_a_change(tmp_path, monkeypatch):
     monkeypatch.setattr(mirror.requests, "get", _serve(DATA, _sum(DATA)))
     assert _run(tmp_path) is False
     assert (tmp_path / "geosite.dat.etag").read_text() == '"new"'
+
+
+def test_change_is_reported_even_if_the_etag_cannot_be_stored(tmp_path, monkeypatch):
+    def no_space(path, text):
+        raise OSError("No space left on device")
+
+    (tmp_path / "geosite.dat").write_bytes(OK)
+    monkeypatch.setattr(mirror.requests, "get", _serve(DATA, _sum(DATA)))
+    monkeypatch.setattr(mirror, "_write_text", no_space)
+    assert _run(tmp_path) is True
+    assert (tmp_path / "geosite.dat").read_bytes() == DATA
