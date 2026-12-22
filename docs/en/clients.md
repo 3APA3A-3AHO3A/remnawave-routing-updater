@@ -39,7 +39,7 @@ Set `AUTOROUTING_URL` to your served `routing.json` (see [Web server](reverse-pr
 
 With the [database mirror](geo-databases.md) on and both `GEOIP_URL` and `GEOSITE_URL` set, the INCY rule gets the [`routing-geo-update-interval`](https://docs.incy.cc/en/routing/) header: the app checks the databases at this interval on its own and retries a failed download. The value comes from `UPDATE_INTERVAL_SECONDS`, rounded up to whole hours (`21600` → `6`). An interval the user picked in the app takes precedence.
 
-INCY skips an unchanged file by its `.sha256`, so your web server must serve `geoip.dat.sha256` / `geosite.dat.sha256` too ([Web server](reverse-proxy.md)). Without the mirror the header is not written: GitHub has no such files, and every check could download the full databases. With `INCY_GEO_AUTO_UPDATE=false` the updater leaves this header alone, including one it wrote earlier: remove it in the panel if you do not need it.
+INCY skips an unchanged file by its `.sha256`, so your web server must serve `geoip.dat.sha256` / `geosite.dat.sha256` too ([Web server](reverse-proxy.md)). Without the mirror the header is not written: GitHub has no such files, and every check could download the full databases. With `INCY_GEO_AUTO_UPDATE=false` the updater leaves this header alone. A header written earlier does not go away by itself: after turning off the mirror or this setting, remove it from the INCY rule in the panel.
 
 ## What the updater will and will not do to your rules
 

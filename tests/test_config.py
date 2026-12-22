@@ -79,7 +79,6 @@ MIRROR = {
     "GEOIP_URL": "https://cdn.example.org/geoip.dat",
     "GEOSITE_URL": "https://cdn.example.org/geosite.dat",
     "UPDATE_INTERVAL_SECONDS": "43200",
-    "INCY_GEO_AUTO_UPDATE": "true",
 }
 
 
@@ -89,6 +88,7 @@ MIRROR = {
         ({}, 12),
         ({"GEO_MIRROR_ENABLED": "false"}, None),
         ({"GEOIP_URL": ""}, None),
+        ({"GEOSITE_URL": ""}, None),
         ({"INCY_GEO_AUTO_UPDATE": "false"}, None),
     ],
 )
